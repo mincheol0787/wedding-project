@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
 import { InvitationView, type InvitationViewData } from "@/components/invitation/shared/invitation-view";
@@ -13,9 +14,54 @@ type InvitationPageProps = {
 
 export const dynamic = "force-dynamic";
 
+export async function generateMetadata({ params }: InvitationPageProps): Promise<Metadata> {
+  const slug = await readSlug(params);
+
+  if (slug === "sample") {
+    return invitationMetadata("민수 · 서연 결혼식", "2026년 10월 24일 · 라비앙 웨딩홀", slug);
+  }
+
+  const invitation = await getPublishedInvitationBySlug(slug);
+  if (!invitation) {
+    return { title: "청첩장을 찾을 수 없습니다" };
+  }
+
+  const when = invitation.eventDate ?? invitation.weddingProject.weddingDate;
+  const dateLabel = when
+    ? new Intl.DateTimeFormat("ko-KR", {
+        dateStyle: "long",
+        timeStyle: "short",
+        timeZone: "Asia/Seoul"
+      }).format(when)
+    : "";
+  const venue = invitation.venueName ?? invitation.weddingProject.venueName ?? "";
+
+  return invitationMetadata(
+    `${invitation.weddingProject.groomName} · ${invitation.weddingProject.brideName} 결혼식`,
+    [dateLabel, venue].filter(Boolean).join(" · "),
+    slug
+  );
+}
+
+function invitationMetadata(title: string, description: string, slug: string): Metadata {
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      url: `/i/${slug}`
+    }
+  };
+}
+
+async function readSlug(params: InvitationPageProps["params"]) {
+  const { slug } = await params;
+  return decodeURIComponent(slug).trim();
+}
+
 export default async function InvitationPage({ params }: InvitationPageProps) {
-  const { slug: rawSlug } = await params;
-  const slug = decodeURIComponent(rawSlug).trim();
+  const slug = await readSlug(params);
 
   if (slug === "sample") {
     const session = await auth();

@@ -1,23 +1,26 @@
 "use server";
 
+import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { clientKey, sameGuestPhone } from "@/lib/invitation/guest";
 import { z } from "zod";
 
 const rsvpSchema = z.object({
-  name: z.string().min(1, "이름을 입력해 주세요."),
-  phone: z.string().optional(),
+  name: z.string().trim().min(1, "이름을 입력해 주세요.").max(40),
+  phone: z.string().trim().max(30).optional(),
   side: z.enum(["GROOM", "BRIDE", "BOTH", "UNKNOWN"]),
   attendance: z.enum(["ATTENDING", "NOT_ATTENDING", "UNDECIDED"]),
-  guestCount: z.coerce.number().int().min(1).max(10),
-  mealOption: z.string().optional(),
-  message: z.string().optional(),
+  guestCount: z.coerce.number().int().min(0).max(20),
+  childCount: z.coerce.number().int().min(0).max(20),
+  mealOption: z.enum(["식사", "식사 안 함", "미정"]).optional(),
+  message: z.string().trim().max(500).optional(),
   privacyConsent: z.literal("on")
 });
 
 const guestbookSchema = z.object({
-  name: z.string().min(1, "이름을 입력해 주세요."),
-  message: z.string().min(1, "메시지를 입력해 주세요."),
+  name: z.string().trim().min(1, "이름을 입력해 주세요.").max(40),
+  message: z.string().trim().min(1, "메시지를 입력해 주세요.").max(500),
   isPrivate: z.string().optional()
 });
 
@@ -26,33 +29,37 @@ export type PublicFormState = {
   message?: string;
 };
 
+const WINDOW_MS = 10 * 60 * 1000;
+const WINDOW_MAX = 8;
+
 export async function submitRsvpAction(
   slug: string,
   _: PublicFormState,
   formData: FormData
 ): Promise<PublicFormState> {
-  const invitation = await prisma.invitationProject.findFirst({
-    where: {
-      publicSlug: slug,
-      status: "PUBLISHED",
-      deletedAt: null
-    }
-  });
+  const invitation = await findOpenInvitation(slug);
 
   if (!invitation) {
-    return {
-      error: "청첩장을 찾을 수 없습니다."
-    };
+    return { error: "청첩장을 찾을 수 없습니다." };
+  }
+
+  if (!invitation.rsvpEnabled) {
+    return { error: "참석 여부를 받지 않는 청첩장입니다." };
+  }
+
+  if (await isFlooding(invitation.id, "rsvp")) {
+    return { error: "잠시 후 다시 보내 주세요." };
   }
 
   const parsed = rsvpSchema.safeParse({
     name: formData.get("name"),
-    phone: formData.get("phone")?.toString(),
+    phone: formData.get("phone")?.toString() ?? "",
     side: formData.get("side"),
     attendance: formData.get("attendance"),
     guestCount: formData.get("guestCount"),
-    mealOption: formData.get("mealOption")?.toString(),
-    message: formData.get("message")?.toString(),
+    childCount: formData.get("childCount") || 0,
+    mealOption: formData.get("mealOption")?.toString() || undefined,
+    message: formData.get("message")?.toString() ?? "",
     privacyConsent: formData.get("privacyConsent")
   });
 
@@ -62,24 +69,51 @@ export async function submitRsvpAction(
     };
   }
 
-  await prisma.rSVP.create({
-    data: {
-      invitationProjectId: invitation.id,
-      name: parsed.data.name,
-      phone: parsed.data.phone,
-      side: parsed.data.side,
-      attendance: parsed.data.attendance,
-      guestCount: parsed.data.guestCount,
-      mealOption: parsed.data.mealOption,
-      message: parsed.data.message,
-      privacyConsent: true
-    }
-  });
+  const data = {
+    name: parsed.data.name,
+    phone: parsed.data.phone || null,
+    side: parsed.data.side,
+    attendance: parsed.data.attendance,
+    guestCount: parsed.data.guestCount,
+    childCount: parsed.data.childCount,
+    mealOption: parsed.data.mealOption,
+    message: parsed.data.message || null,
+    privacyConsent: true,
+    ipAddress: await requestClientKey()
+  };
+
+  // shortcut: compares every RSVP phone for this invitation in memory, add a normalized phone column past a few hundred guests.
+  const existing = parsed.data.phone
+    ? (
+        await prisma.rSVP.findMany({
+          where: {
+            invitationProjectId: invitation.id,
+            deletedAt: null,
+            phone: { not: null }
+          },
+          select: { id: true, phone: true }
+        })
+      ).find((row) => sameGuestPhone(row.phone, parsed.data.phone))
+    : undefined;
+
+  if (existing) {
+    await prisma.rSVP.update({
+      where: { id: existing.id },
+      data
+    });
+  } else {
+    await prisma.rSVP.create({
+      data: {
+        invitationProjectId: invitation.id,
+        ...data
+      }
+    });
+  }
 
   revalidatePath(`/i/${slug}`);
 
   return {
-    message: "참석 여부를 전달했습니다."
+    message: existing ? "참석 여부를 수정했습니다." : "참석 여부를 전달했습니다."
   };
 }
 
@@ -88,18 +122,18 @@ export async function submitGuestbookAction(
   _: PublicFormState,
   formData: FormData
 ): Promise<PublicFormState> {
-  const invitation = await prisma.invitationProject.findFirst({
-    where: {
-      publicSlug: slug,
-      status: "PUBLISHED",
-      deletedAt: null
-    }
-  });
+  const invitation = await findOpenInvitation(slug);
 
   if (!invitation) {
-    return {
-      error: "청첩장을 찾을 수 없습니다."
-    };
+    return { error: "청첩장을 찾을 수 없습니다." };
+  }
+
+  if (!invitation.guestbookEnabled) {
+    return { error: "방명록을 받지 않는 청첩장입니다." };
+  }
+
+  if (await isFlooding(invitation.id, "guestbook")) {
+    return { error: "잠시 후 다시 남겨 주세요." };
   }
 
   const parsed = guestbookSchema.safeParse({
@@ -119,13 +153,53 @@ export async function submitGuestbookAction(
       invitationProjectId: invitation.id,
       name: parsed.data.name,
       message: parsed.data.message,
-      isPrivate: parsed.data.isPrivate === "on"
+      isPrivate: parsed.data.isPrivate === "on",
+      ipAddress: await requestClientKey()
     }
   });
 
   revalidatePath(`/i/${slug}`);
 
-  return {
-    message: "축하 메시지가 등록되었습니다."
+  return { message: "축하 메시지가 등록되었습니다." };
+}
+
+async function findOpenInvitation(slug: string) {
+  return prisma.invitationProject.findFirst({
+    where: {
+      publicSlug: slug,
+      status: "PUBLISHED",
+      deletedAt: null,
+      weddingProject: { deletedAt: null }
+    },
+    select: {
+      id: true,
+      rsvpEnabled: true,
+      guestbookEnabled: true
+    }
+  });
+}
+
+async function requestClientKey() {
+  const headerStore = await headers();
+  const ip =
+    headerStore.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    headerStore.get("x-real-ip") ||
+    "unknown";
+  return clientKey(ip);
+}
+
+async function isFlooding(invitationProjectId: string, kind: "rsvp" | "guestbook") {
+  const since = new Date(Date.now() - WINDOW_MS);
+  const key = await requestClientKey();
+  const where = {
+    invitationProjectId,
+    ipAddress: key,
+    createdAt: { gte: since },
+    deletedAt: null
   };
+  const count =
+    kind === "rsvp"
+      ? await prisma.rSVP.count({ where })
+      : await prisma.guestbook.count({ where });
+  return count >= WINDOW_MAX;
 }

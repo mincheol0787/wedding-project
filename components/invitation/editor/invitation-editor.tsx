@@ -21,6 +21,7 @@ import {
   type InvitationSectionId,
   type InvitationTemplateId
 } from "@/lib/invitation/types";
+import { GALLERY_MAX } from "@/lib/invitation/publish";
 import { createId } from "@/lib/video/editor-state";
 
 type PlaceSearchResult = {
@@ -116,6 +117,7 @@ export function InvitationEditor({
   const [placeQuery, setPlaceQuery] = useState(defaults.config.placeSearch.query);
   const [placeResults, setPlaceResults] = useState<PlaceSearchResult[]>([]);
   const [placeSearchError, setPlaceSearchError] = useState<string>();
+  const [galleryError, setGalleryError] = useState<string>();
   const [isSearchingPlaces, setIsSearchingPlaces] = useState(false);
   const [submitIntent, setSubmitIntent] = useState<"draft" | "publish">("draft");
   const [draggingSectionId, setDraggingSectionId] = useState<InvitationSectionId | null>(null);
@@ -216,21 +218,31 @@ export function InvitationEditor({
       return;
     }
 
-    const uploaded = await Promise.all(
-      Array.from(files)
-        .filter((file) => file.type.startsWith("image/"))
-        .map(async (file) => ({
-          id: createId("gallery"),
-          fileName: file.name,
-          src: await readFileAsDataUrl(file),
-          alt: file.name
-        }))
-    );
+    setGalleryError(undefined);
+    const room = GALLERY_MAX - gallery.length;
+    if (room <= 0) {
+      setGalleryError(`사진은 ${GALLERY_MAX}장까지 올릴 수 있습니다.`);
+      return;
+    }
 
-    setGallery((current) => [...current, ...uploaded]);
-
-    if (uploaded[0] && !config.galleryOptions.mainImageId && gallery.length === 0) {
-      updateGalleryOption("mainImageId", uploaded[0].id);
+    try {
+      const uploaded = await Promise.all(
+        Array.from(files)
+          .filter((file) => file.type.startsWith("image/"))
+          .slice(0, room)
+          .map(async (file) => ({
+            id: createId("gallery"),
+            fileName: file.name,
+            src: await compressImageFile(file),
+            alt: file.name
+          }))
+      );
+      setGallery((current) => [...current, ...uploaded].slice(0, GALLERY_MAX));
+      if (uploaded[0] && !config.galleryOptions.mainImageId && gallery.length === 0) {
+        updateGalleryOption("mainImageId", uploaded[0].id);
+      }
+    } catch (error) {
+      setGalleryError(error instanceof Error ? error.message : "사진을 올리지 못했습니다.");
     }
   }
 
@@ -250,7 +262,7 @@ export function InvitationEditor({
         results?: PlaceSearchResult[];
       };
 
-      if (!response.ok) {
+      if (!response.ok || json.error) {
         setPlaceSearchError(json.error ?? "장소 검색에 실패했습니다.");
         setPlaceResults([]);
         return;
@@ -886,6 +898,27 @@ export function InvitationEditor({
               label="연락처"
               onChange={(value) => updateVisibility("contacts", value)}
             />
+            <label className="flex items-center gap-2 rounded-md border border-ink/10 px-4 py-3 text-sm text-ink">
+              <input
+                checked={config.declineWreath}
+                onChange={(event) =>
+                  setConfig((current) => ({ ...current, declineWreath: event.target.checked }))
+                }
+                type="checkbox"
+              />
+              화환은 정중히 사양합니다
+            </label>
+            <label className="grid gap-2 text-sm font-medium text-ink md:col-span-2">
+              배경음악 https 주소
+              <input
+                className="rounded-md border border-ink/12 bg-[#fbfcfb] px-4 py-3 text-sm outline-none"
+                onChange={(event) =>
+                  setConfig((current) => ({ ...current, bgmUrl: event.target.value }))
+                }
+                placeholder="https://"
+                value={config.bgmUrl}
+              />
+            </label>
           </div>
         </section>
 
@@ -1138,9 +1171,12 @@ export function InvitationEditor({
             </label>
           </div>
           <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-medium text-ink">등록된 사진 {gallery.length}장</p>
+            <p className="text-sm font-medium text-ink">
+              등록된 사진 {gallery.length}장 · 최대 {GALLERY_MAX}장
+            </p>
             <p className="text-xs text-ink/45">대표 이미지는 첫 화면과 미리보기에 사용됩니다.</p>
           </div>
+          {galleryError ? <p className="text-sm text-rose">{galleryError}</p> : null}
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {gallery.map((item, index) => {
               const isMainImage = config.galleryOptions.mainImageId
@@ -1488,14 +1524,9 @@ function EditorUtilityPanel({
             >
               공개 URL 복사
             </button>
-            <a
-              className="rounded-md border border-ink/10 px-3 py-2.5 text-center text-sm font-medium text-ink"
-              href={`https://story.kakao.com/share?url=${encodeURIComponent(publicUrl)}`}
-              rel="noreferrer"
-              target="_blank"
-            >
-              카카오로 공유
-            </a>
+            <p className="text-xs leading-5 text-ink/50">
+              링크를 카카오톡에 붙여 넣으면 이름, 날짜, 장소가 카드로 보입니다.
+            </p>
           </div>
         ) : (
           <p className="mt-3 rounded-md bg-ink/5 px-3 py-3 text-sm leading-6 text-ink/55">
@@ -1617,12 +1648,41 @@ function formatSavedTime(date: Date) {
   }).format(date);
 }
 
-function readFileAsDataUrl(file: File) {
+function compressImageFile(file: File) {
   return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
+    const image = document.createElement("img");
+    const objectUrl = URL.createObjectURL(file);
+    image.onload = () => {
+      const maxEdge = 1280;
+      const scale = Math.min(1, maxEdge / Math.max(image.width, image.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      const context = canvas.getContext("2d");
+      if (!context) {
+        URL.revokeObjectURL(objectUrl);
+        reject(new Error("사진을 변환하지 못했습니다."));
+        return;
+      }
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      let quality = 0.72;
+      let data = canvas.toDataURL("image/jpeg", quality);
+      while (data.length > 380_000 && quality > 0.45) {
+        quality -= 0.08;
+        data = canvas.toDataURL("image/jpeg", quality);
+      }
+      URL.revokeObjectURL(objectUrl);
+      if (data.length > 450_000) {
+        reject(new Error("사진이 너무 큽니다. 더 작은 사진을 올려 주세요."));
+        return;
+      }
+      resolve(data);
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("사진을 열 수 없습니다."));
+    };
+    image.src = objectUrl;
   });
 }
 

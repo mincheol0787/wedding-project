@@ -32,15 +32,33 @@ export function RsvpForm({ slug }: { slug: string }) {
           <option value="UNDECIDED">미정</option>
         </select>
       </div>
-      <input
-        className="rounded-md border border-ink/15 px-3 py-3"
-        defaultValue={1}
-        min={1}
-        name="guestCount"
-        placeholder="참석 인원"
-        type="number"
-      />
-      <input className="rounded-md border border-ink/15 px-3 py-3" name="mealOption" placeholder="식사 여부 또는 요청사항" />
+      <label className="grid gap-1 text-xs text-ink/55">
+        성인
+        <input
+          className="rounded-md border border-ink/15 px-3 py-3 text-sm text-ink"
+          defaultValue={1}
+          max={20}
+          min={0}
+          name="guestCount"
+          type="number"
+        />
+      </label>
+      <label className="grid gap-1 text-xs text-ink/55">
+        아동
+        <input
+          className="rounded-md border border-ink/15 px-3 py-3 text-sm text-ink"
+          defaultValue={0}
+          max={20}
+          min={0}
+          name="childCount"
+          type="number"
+        />
+      </label>
+      <select className="rounded-md border border-ink/15 px-3 py-3" defaultValue="미정" name="mealOption">
+        <option value="식사">식사함</option>
+        <option value="식사 안 함">식사 안 함</option>
+        <option value="미정">식사 미정</option>
+      </select>
       <textarea
         className="min-h-24 rounded-md border border-ink/15 px-3 py-3"
         name="message"

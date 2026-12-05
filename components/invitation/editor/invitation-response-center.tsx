@@ -32,6 +32,7 @@ export type InvitationResponseCenterData = {
     side: GuestSide;
     attendance: Attendance;
     guestCount: number;
+    childCount: number;
     mealOption: string | null;
     message: string | null;
     createdAt: string;
@@ -78,6 +79,7 @@ export function InvitationResponseCenter({ data, projectId }: InvitationResponse
         side: sideLabel[rsvp.side],
         attendance: attendanceLabel[rsvp.attendance],
         guestCount: String(rsvp.guestCount),
+        childCount: String(rsvp.childCount),
         mealOption: rsvp.mealOption ?? "",
         message: rsvp.message ?? "",
         createdAt: formatDate(rsvp.createdAt)
@@ -87,13 +89,14 @@ export function InvitationResponseCenter({ data, projectId }: InvitationResponse
 
   function handleExportCsv() {
     const rows = [
-      ["이름", "연락처", "구분", "참석 여부", "인원", "식사/요청사항", "메시지", "응답일"],
+      ["이름", "연락처", "구분", "참석 여부", "성인", "아동", "식사", "메시지", "응답일"],
       ...csvRows.map((row) => [
         row.name,
         row.phone,
         row.side,
         row.attendance,
         row.guestCount,
+        row.childCount,
         row.mealOption,
         row.message,
         row.createdAt
@@ -200,7 +203,10 @@ export function InvitationResponseCenter({ data, projectId }: InvitationResponse
                         </td>
                         <td className="px-3 py-3">{sideLabel[rsvp.side]}</td>
                         <td className="px-3 py-3">{attendanceLabel[rsvp.attendance]}</td>
-                        <td className="px-3 py-3">{rsvp.guestCount}명</td>
+                        <td className="px-3 py-3">
+                          성인 {rsvp.guestCount}
+                          {rsvp.childCount > 0 ? ` · 아동 ${rsvp.childCount}` : ""}
+                        </td>
                         <td className="max-w-[240px] px-3 py-3 text-xs leading-5">
                           {rsvp.mealOption || rsvp.message || "-"}
                         </td>

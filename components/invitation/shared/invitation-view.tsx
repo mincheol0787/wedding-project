@@ -2,9 +2,11 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CopyAccountButton } from "@/components/invitation/public/copy-account-button";
+import { InvitationShare } from "@/components/invitation/public/invitation-share";
 import { GuestbookForm, RsvpForm } from "@/components/invitation/public/public-forms";
 import { InvitationGallery } from "@/components/invitation/shared/invitation-gallery";
 import { KakaoMapEmbed } from "@/components/invitation/shared/kakao-map";
+import { directionLinks, googleCalendarUrl } from "@/lib/invitation/links";
 import {
   type InvitationConfig,
   type InvitationGalleryItem,
@@ -73,16 +75,34 @@ export function InvitationView({ invitation }: InvitationViewProps) {
     );
   }
 
+  const shellClass =
+    invitation.config.templateId === "clean-garden"
+      ? "bg-[#e7f0e4]"
+      : invitation.config.templateId === "classic-letter"
+        ? "bg-[#f3ecdf]"
+        : "bg-[#f7f2ed]";
+
   return (
-    <main className={`min-h-screen bg-[#f7f2ed] px-3 py-4 text-ink sm:px-4 ${fontClass}`}>
+    <main className={`min-h-screen px-3 py-4 text-ink sm:px-4 ${shellClass} ${fontClass}`}>
       <article className="mx-auto max-w-md overflow-hidden rounded-md border border-black/5 bg-white shadow-[0_20px_70px_rgba(36,36,36,0.08)]">
         <InvitationHero coverImage={coverImage} eventDate={eventDate} invitation={invitation} />
+        {invitation.config.bgmUrl ? (
+          <div className="border-b border-[#f3ebe5] px-4 py-4">
+            <p className="mb-2 text-center text-xs text-ink/45">배경음악</p>
+            <audio className="w-full" controls loop preload="none" src={invitation.config.bgmUrl} />
+          </div>
+        ) : null}
 
         <div className="grid gap-0">
           {sections.map((sectionId) => (
             <SectionRenderer invitation={invitation} key={sectionId} sectionId={sectionId} />
           ))}
         </div>
+        {invitation.mode === "published" ? (
+          <div className="border-t border-[#f3ebe5] px-4 py-6">
+            <InvitationShare title={`${invitation.groomName} · ${invitation.brideName} 결혼식`} />
+          </div>
+        ) : null}
       </article>
     </main>
   );
@@ -323,6 +343,11 @@ function SectionRenderer({
           <p className="whitespace-pre-wrap text-center text-base leading-8 text-ink/72">
             {invitation.greeting || copy.heroDescription}
           </p>
+          {invitation.config.declineWreath ? (
+            <p className="mt-6 text-center text-sm leading-6 text-ink/55">
+              화환은 정중히 사양합니다.
+            </p>
+          ) : null}
         </SectionShell>
       );
 
@@ -372,31 +397,7 @@ function SectionRenderer({
                   lng={invitation.mapLng}
                   title={invitation.venueName || invitation.title}
                 />
-                <div className="flex flex-wrap gap-2">
-                  <a
-                    className="inline-flex w-full justify-center rounded-md border border-ink/15 bg-white px-4 py-2 text-sm font-medium text-ink sm:w-auto"
-                    href={
-                      invitation.config.placeSearch.placeUrl ||
-                      `https://map.kakao.com/link/map/${encodeURIComponent(
-                        invitation.venueName || invitation.title
-                      )},${invitation.mapLat},${invitation.mapLng}`
-                    }
-                    rel="noreferrer"
-                    target="_blank"
-                  >
-                    지도보기
-                  </a>
-                  <a
-                    className="inline-flex w-full justify-center rounded-md bg-ink px-4 py-2 text-sm font-medium text-white sm:w-auto"
-                    href={`https://map.kakao.com/link/to/${encodeURIComponent(
-                      invitation.venueName || invitation.title
-                    )},${invitation.mapLat},${invitation.mapLng}`}
-                    rel="noreferrer"
-                    target="_blank"
-                  >
-                    {copy.mapButtonLabel}
-                  </a>
-                </div>
+                <DirectionLinks invitation={invitation} label={copy.mapButtonLabel} />
               </div>
             ) : invitation.config.placeSearch.placeUrl ? (
               <a
@@ -511,6 +512,54 @@ function SectionRenderer({
     default:
       return null;
   }
+}
+
+function DirectionLinks({
+  invitation,
+  label
+}: {
+  invitation: InvitationViewData;
+  label: string;
+}) {
+  const name = invitation.venueName || invitation.title;
+  const links = directionLinks({
+    name,
+    lat: invitation.mapLat ?? 0,
+    lng: invitation.mapLng ?? 0,
+    address: invitation.venueAddress
+  });
+  const calendar = invitation.eventDate
+    ? googleCalendarUrl({
+        title: `${invitation.groomName} · ${invitation.brideName} 결혼식`,
+        start: invitation.eventDate,
+        location: [invitation.venueName, invitation.venueAddress].filter(Boolean).join(" ")
+      })
+    : null;
+
+  return (
+    <div className="flex flex-wrap gap-2">
+      <MapLink href={links.kakao}>{label}</MapLink>
+      <MapLink href={links.naver}>네이버 지도</MapLink>
+      <MapLink href={links.tmap}>티맵</MapLink>
+      {calendar ? <MapLink href={calendar}>캘린더 담기</MapLink> : null}
+      {invitation.slug && invitation.eventDate ? (
+        <MapLink href={`/i/${invitation.slug}/calendar`}>일정 파일</MapLink>
+      ) : null}
+    </div>
+  );
+}
+
+function MapLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a
+      className="inline-flex w-full justify-center rounded-md border border-ink/15 bg-white px-4 py-2 text-sm font-medium text-ink sm:w-auto"
+      href={href}
+      rel="noreferrer"
+      target="_blank"
+    >
+      {children}
+    </a>
+  );
 }
 
 function SectionShell({

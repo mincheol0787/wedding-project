@@ -463,6 +463,7 @@ model RSVP {
   side                  GuestSide        @default(UNKNOWN)
   attendance            AttendanceStatus @default(UNDECIDED)
   guestCount            Int              @default(1)
+  childCount            Int              @default(0)
   mealOption            String?
   message               String?          @db.Text
   privacyConsent        Boolean          @default(false)

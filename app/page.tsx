@@ -26,33 +26,6 @@ const featureSteps = [
   ["03", "응답 관리", "참석 여부와 방명록을 확인하고 예식 준비 일정과 함께 관리합니다."]
 ];
 
-const reviews = [
-  {
-    initials: "SY",
-    name: "서연 & 민수",
-    rating: "5.0",
-    message: "청첩장 수정과 참석 응답 확인을 한 곳에서 끝낼 수 있어서 일정이 훨씬 정리됐어요."
-  },
-  {
-    initials: "HJ",
-    name: "하진 & 도윤",
-    rating: "5.0",
-    message: "부모님 성함, 오시는 길, 방명록까지 빠르게 수정되어 공유 전 확인이 쉬웠습니다."
-  },
-  {
-    initials: "YR",
-    name: "유리 & 건우",
-    rating: "4.9",
-    message: "템플릿을 누르면 미리보기가 바로 바뀌어서 비개발자인 저도 부담이 적었어요."
-  },
-  {
-    initials: "MJ",
-    name: "민지 & 태오",
-    rating: "5.0",
-    message: "공개 링크와 참석 여부가 같이 관리되어 예식 전 연락이 훨씬 편해졌습니다."
-  }
-];
-
 export default async function HomePage() {
   const session = await auth();
   const isAuthenticated = Boolean(session?.user?.id);
@@ -233,78 +206,18 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <section className="overflow-hidden px-6 py-20">
-          <div className="mx-auto max-w-7xl text-center" data-reveal>
-            <p className="mx-auto w-fit rounded-md bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-rose">
-              Live Review
-            </p>
-            <h2 className="mt-6 text-5xl font-semibold text-ink">12,600+</h2>
-            <p className="mt-4 text-xl font-medium text-ink/76">
-              먼저 경험한 예비부부의 생생한 후기
-            </p>
-          </div>
-
-          <div className="landing-review-mask mt-12" data-reveal>
-            <div className="landing-review-track">
-              {[...reviews, ...reviews].map((review, index) => (
-                <article
-                  className="w-[310px] shrink-0 rounded-md border border-ink/10 bg-white p-5 shadow-[0_14px_44px_rgba(36,36,36,0.05)]"
-                  key={`${review.name}-${index}`}
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="grid h-11 w-11 place-items-center rounded-md bg-[#e6ece7] text-sm font-semibold text-ink">
-                      {review.initials}
-                    </div>
-                    <p className="text-sm font-medium text-rose">★ {review.rating}</p>
-                  </div>
-                  <p className="mt-5 min-h-24 text-sm leading-7 text-ink/68">{review.message}</p>
-                  <p className="mt-4 text-sm font-semibold text-ink">{review.name}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
         <section className="bg-[#edf2ef] px-6 py-20">
-          <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
-            <div data-reveal>
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-sage">
-                Product Film
-              </p>
-              <h2 className="mt-4 text-4xl font-semibold leading-tight text-ink">
-                제작 흐름을 영상처럼
-                <br />
-                한 번에 이해하세요
-              </h2>
-              <p className="mt-5 text-base leading-8 text-ink/66">
-                실제 광고 영상이 연결되기 전까지는 제품 소개용 영상 영역으로 운영합니다. 식전영상 제작 기능은 품질 기준을 다시 잡은 뒤 별도 기능으로 재오픈할 예정입니다.
-              </p>
-            </div>
-            <div
-              className="overflow-hidden rounded-md border border-ink/10 bg-ink shadow-[0_24px_70px_rgba(36,36,36,0.16)]"
-              data-reveal
-            >
-              <video
-                className="aspect-video w-full object-cover"
-                controls
-                loop
-                muted
-                playsInline
-                poster="https://images.unsplash.com/photo-1507504031003-b417219a0fde?auto=format&fit=crop&w=1400&q=82"
-                preload="metadata"
-              >
-                <source
-                  src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"
-                  type="video/mp4"
-                />
-              </video>
-              <div className="grid gap-2 bg-white px-5 py-4 md:grid-cols-[1fr_auto] md:items-center">
-                <p className="text-sm font-medium text-ink">모바일 초대장 제작부터 공개 링크 발급까지</p>
-                <Link className="rounded-md bg-ink px-4 py-2 text-sm font-medium text-white" href={primaryCta.href}>
-                  {primaryCta.label}
-                </Link>
-              </div>
-            </div>
+          <div className="mx-auto grid max-w-7xl gap-4 md:grid-cols-3">
+            {[
+              ["카카오톡 카드", "링크를 붙이면 이름, 날짜, 장소가 미리보기로 나갑니다."],
+              ["길찾기", "카카오, 네이버 지도, 티맵과 캘린더 담기를 청첩장에서 엽니다."],
+              ["참석 인원", "성인·아동·식사를 받고, 같은 연락처는 한 명으로 갱신합니다."]
+            ].map(([title, description]) => (
+              <article className="rounded-md border border-ink/10 bg-white p-6" key={title}>
+                <h2 className="text-2xl font-semibold text-ink">{title}</h2>
+                <p className="mt-3 text-sm leading-7 text-ink/65">{description}</p>
+              </article>
+            ))}
           </div>
         </section>
 

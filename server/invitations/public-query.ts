@@ -34,6 +34,10 @@ export async function getPublishedInvitationBySlug(slug: string) {
 
   return {
     ...invitation,
+    guestbookEntries: invitation.guestbookEntries.map((entry) => ({
+      ...entry,
+      message: entry.isPrivate ? "" : entry.message
+    })),
     parsedConfig: parseInvitationConfig(invitation.config),
     parsedGallery: parseInvitationGallery(invitation.gallery)
   };

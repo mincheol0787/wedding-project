@@ -165,7 +165,8 @@ export async function getInvitationResponseDashboard(userId: string, projectId: 
         _all: true
       },
       _sum: {
-        guestCount: true
+        guestCount: true,
+        childCount: true
       }
     }),
     prisma.rSVP.groupBy({
@@ -175,7 +176,8 @@ export async function getInvitationResponseDashboard(userId: string, projectId: 
         _all: true
       },
       _sum: {
-        guestCount: true
+        guestCount: true,
+        childCount: true
       }
     }),
     prisma.guestbook.count({
@@ -204,6 +206,7 @@ export async function getInvitationResponseDashboard(userId: string, projectId: 
         side: true,
         attendance: true,
         guestCount: true,
+        childCount: true,
         mealOption: true,
         message: true,
         createdAt: true
@@ -251,13 +254,13 @@ export async function getInvitationResponseDashboard(userId: string, projectId: 
         attendance.attending.guestCount +
         attendance.notAttending.guestCount +
         attendance.undecided.guestCount,
-      attendingGuestCount: attendance.attending.guestCount,
+      attendingGuestCount: attendance.attending.guestCount + attendance.attending.childCount,
       notAttendingCount: attendance.notAttending.count,
       undecidedCount: attendance.undecided.count,
-      groomGuestCount: side.groom.guestCount,
-      brideGuestCount: side.bride.guestCount,
-      bothGuestCount: side.both.guestCount,
-      unknownGuestCount: side.unknown.guestCount,
+      groomGuestCount: side.groom.guestCount + side.groom.childCount,
+      brideGuestCount: side.bride.guestCount + side.bride.childCount,
+      bothGuestCount: side.both.guestCount + side.both.childCount,
+      unknownGuestCount: side.unknown.guestCount + side.unknown.childCount,
       guestbookCount,
       hiddenGuestbookCount
     },
@@ -279,6 +282,7 @@ function getGroupValue<
     };
     _sum: {
       guestCount?: number | null;
+      childCount?: number | null;
     };
   },
   TKey extends keyof TGroup
@@ -287,6 +291,7 @@ function getGroupValue<
 
   return {
     count: group?._count._all ?? 0,
-    guestCount: group?._sum.guestCount ?? 0
+    guestCount: group?._sum.guestCount ?? 0,
+    childCount: group?._sum.childCount ?? 0
   };
 }

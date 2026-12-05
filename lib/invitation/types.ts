@@ -139,7 +139,9 @@ export const invitationConfigSchema = z.object({
   design: invitationDesignSchema.default(() => invitationDesignSchema.parse({})),
   placeSearch: invitationPlaceSearchSchema.default(() => invitationPlaceSearchSchema.parse({})),
   visibility: invitationVisibilitySchema.default(() => invitationVisibilitySchema.parse({})),
-  bankAccounts: z.array(bankAccountSchema).default([])
+  bankAccounts: z.array(bankAccountSchema).default([]),
+  declineWreath: z.boolean().default(false),
+  bgmUrl: z.string().max(500).default("")
 });
 
 export type InvitationGalleryItem = z.infer<typeof invitationGalleryItemSchema>;
@@ -188,7 +190,9 @@ export function createDefaultInvitationConfig(
     }),
     placeSearch: invitationPlaceSearchSchema.parse({}),
     visibility: invitationVisibilitySchema.parse({}),
-    bankAccounts: []
+    bankAccounts: [],
+    declineWreath: false,
+    bgmUrl: ""
   };
 }
 

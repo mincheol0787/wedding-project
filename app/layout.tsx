@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { env } from "@/lib/env";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: env.APP_PUBLIC_URL ? new URL(env.APP_PUBLIC_URL) : undefined,
   title: "MC Page",
   description: "모바일 청첩장과 예식 준비를 관리하는 웨딩 제작 SaaS"
 };

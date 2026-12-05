@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { assertGallery, cleanBgmUrl } from "@/lib/invitation/publish";
 import { invitationConfigSchema, invitationGalleryItemSchema } from "@/lib/invitation/types";
 import { updateInvitationProject } from "@/server/invitations/service";
 import { z } from "zod";
@@ -124,6 +125,16 @@ export async function saveInvitationAction(
     };
   }
 
+  const galleryCheck = assertGallery(gallery.data);
+  if ("error" in galleryCheck) {
+    return galleryCheck;
+  }
+
+  const bgm = cleanBgmUrl(config.data.bgmUrl);
+  if ("error" in bgm) {
+    return bgm;
+  }
+
   const eventDate = parsed.data.eventDate ? new Date(parsed.data.eventDate) : undefined;
 
   await updateInvitationProject({
@@ -147,7 +158,10 @@ export async function saveInvitationAction(
     mapLat: parsed.data.mapLat,
     mapLng: parsed.data.mapLng,
     gallery: gallery.data,
-    config: config.data
+    config: {
+      ...config.data,
+      bgmUrl: bgm.url
+    }
   });
 
   revalidatePath("/dashboard");
