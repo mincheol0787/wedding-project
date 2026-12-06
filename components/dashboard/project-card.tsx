@@ -111,14 +111,12 @@ export function ProjectCard({
         >
           {invitation?.status === "PUBLISHED" ? "공개 페이지" : "청첩장 미리보기"}
         </FastLink>
-        {videoProductionFeature.enabled ? (
-          <FastLink
-            className="rounded-md border border-ink/15 px-4 py-2 text-sm font-medium text-ink"
-            href={`/dashboard/projects/${id}/video`}
-          >
-            영상 만들기
-          </FastLink>
-        ) : null}
+        <FastLink
+          className="rounded-md border border-ink/15 px-4 py-2 text-sm font-medium text-ink"
+          href={`/dashboard/projects/${id}/video`}
+        >
+          영상 만들기
+        </FastLink>
       </div>
 
       {videoProductionFeature.enabled && latestRenderJob ? (

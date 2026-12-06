@@ -4,8 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev --webpack",
-    "build": "prisma migrate deploy && next build --webpack",
-    "test": "tsx --test test/invitation.test.ts",
+    "build": "if [ -n \"$DATABASE_URL\" ]; then prisma migrate deploy; fi && next build --webpack",
+    "test": "tsx --test test/invitation.test.ts test/film-timeline.test.ts",
     "start": "next start",
     "postinstall": "prisma generate",
     "lint": "eslint .",
