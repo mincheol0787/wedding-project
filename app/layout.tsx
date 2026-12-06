@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { env } from "@/lib/env";
 import "./globals.css";
 
+export const preferredRegion = "sin1";
+
 export const metadata: Metadata = {
   metadataBase: env.APP_PUBLIC_URL ? new URL(env.APP_PUBLIC_URL) : undefined,
   title: "MC Page",

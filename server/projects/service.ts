@@ -1,3 +1,4 @@
+import { videoProductionFeature } from "@/lib/features";
 import { prisma } from "@/lib/prisma";
 import { createSlug } from "@/lib/slug";
 
@@ -89,30 +90,6 @@ export async function getWeddingProjectsByUserId(userId: string) {
           publicSlug: true,
           status: true
         }
-      },
-      videoProject: {
-        select: {
-          id: true
-        }
-      },
-      renderJobs: {
-        orderBy: {
-          createdAt: "desc"
-        },
-        take: 1,
-        select: {
-          id: true,
-          status: true,
-          progress: true,
-          errorMessage: true,
-          createdAt: true
-        }
-      },
-      _count: {
-        select: {
-          mediaAssets: true,
-          renderJobs: true
-        }
       }
     },
     orderBy: {
@@ -192,19 +169,23 @@ export async function getWeddingProjectDetail(userId: string, projectId: string)
         },
         orderBy: [{ startsAt: "asc" }, { sortOrder: "asc" }]
       },
-      renderJobs: {
-        orderBy: {
-          createdAt: "desc"
-        },
-        take: 5,
-        select: {
-          id: true,
-          status: true,
-          progress: true,
-          createdAt: true,
-          errorMessage: true
-        }
-      }
+      ...(videoProductionFeature.enabled
+        ? {
+            renderJobs: {
+              orderBy: {
+                createdAt: "desc" as const
+              },
+              take: 1,
+              select: {
+                id: true,
+                status: true,
+                progress: true,
+                createdAt: true,
+                errorMessage: true
+              }
+            }
+          }
+        : {})
     }
   });
 }

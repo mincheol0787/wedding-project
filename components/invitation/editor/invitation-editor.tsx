@@ -602,7 +602,7 @@ export function InvitationEditor({
       <input name="mapLat" type="hidden" value={form.mapLat} />
       <input name="mapLng" type="hidden" value={form.mapLng} />
 
-      <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
+      <aside className="order-2 min-w-0 lg:sticky lg:top-24 lg:order-1 lg:self-start">
         <div className="rounded-md border border-ink/10 bg-[#f7f2ed]/95 p-3 shadow-[0_18px_60px_rgba(36,36,36,0.06)]">
           <div
             className="max-h-[calc(100vh-8rem)] overflow-y-auto pr-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -630,7 +630,7 @@ export function InvitationEditor({
       </aside>
 
       <div
-        className="min-w-0 grid gap-5 lg:pr-1"
+        className="order-1 min-w-0 grid gap-5 lg:order-2 lg:pr-1"
         onClickCapture={(event) => syncPreviewFromEditorEvent(event, "click")}
         onFocusCapture={(event) => syncPreviewFromEditorEvent(event, "focus")}
       >
@@ -649,6 +649,122 @@ export function InvitationEditor({
             </span>
           </div>
         </div>
+
+        <section
+          className="order-first grid gap-5 rounded-md border border-ink/10 bg-white/95 p-5 shadow-[0_18px_60px_rgba(36,36,36,0.05)] sm:p-6"
+          data-preview-target="gallery"
+        >
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-rose">Photos</p>
+            <h2 className="mt-2 text-2xl font-semibold text-ink">사진 넣기</h2>
+            <p className="mt-2 text-sm leading-6 text-ink/55">
+              여기를 눌러 웨딩 사진을 올리세요. 첫 장이 표지가 되고, 최대 {GALLERY_MAX}장까지 넣을 수 있습니다.
+            </p>
+          </div>
+          <label className="grid cursor-pointer justify-items-center gap-1 rounded-md border border-dashed border-sage bg-[#f7faf6] px-5 py-8 text-center">
+            <span className="text-lg font-semibold text-ink">사진 선택</span>
+            <span className="text-sm text-ink/55">여러 장을 한 번에 고를 수 있습니다.</span>
+            <input
+              accept="image/*"
+              className="sr-only"
+              multiple
+              onChange={(event) => {
+                void handleGalleryUpload(event.target.files);
+                event.target.value = "";
+              }}
+              type="file"
+            />
+          </label>
+          <div className="grid gap-3 md:grid-cols-3">
+            {[
+              { id: "slide", label: "슬라이드" },
+              { id: "full", label: "전체보기" },
+              { id: "animated", label: "애니메이션" }
+            ].map((item) => (
+              <button
+                className={`rounded-md border px-4 py-3 text-sm font-medium ${
+                  config.galleryOptions.displayMode === item.id
+                    ? "border-sage bg-sage/10 text-ink"
+                    : "border-ink/10 bg-white text-ink/70"
+                }`}
+                key={item.id}
+                onClick={() =>
+                  updateGalleryOption(
+                    "displayMode",
+                    item.id as InvitationConfig["galleryOptions"]["displayMode"]
+                  )
+                }
+                type="button"
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <label className="flex items-center gap-2 rounded-md border border-ink/10 px-4 py-3 text-sm text-ink">
+              <input
+                checked={config.galleryOptions.enableZoom}
+                onChange={(event) => updateGalleryOption("enableZoom", event.target.checked)}
+                type="checkbox"
+              />
+              확대 가능
+            </label>
+            <label className="flex items-center gap-2 rounded-md border border-ink/10 px-4 py-3 text-sm text-ink">
+              <input
+                checked={config.galleryOptions.showSaveButton}
+                onChange={(event) => updateGalleryOption("showSaveButton", event.target.checked)}
+                type="checkbox"
+              />
+              저장 버튼 표시
+            </label>
+          </div>
+          <p className="text-sm font-medium text-ink">
+            등록된 사진 {gallery.length}장 · 최대 {GALLERY_MAX}장
+          </p>
+          {galleryError ? <p className="text-sm text-rose">{galleryError}</p> : null}
+          {gallery.length === 0 ? (
+            <p className="rounded-md bg-[#f4f7f2] px-4 py-3 text-sm text-ink/55">아직 올린 사진이 없습니다.</p>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              {gallery.map((item, index) => {
+                const isMainImage = config.galleryOptions.mainImageId
+                  ? config.galleryOptions.mainImageId === item.id
+                  : index === 0;
+
+                return (
+                  <div className="grid gap-2" key={item.id}>
+                    <div
+                      className={`relative aspect-[3/4] overflow-hidden rounded-md border bg-[#eef1ed] ${
+                        isMainImage ? "border-sage ring-2 ring-sage/15" : "border-ink/10"
+                      }`}
+                    >
+                      <Image alt={item.alt ?? item.fileName} className="object-cover" fill src={item.src} unoptimized />
+                      {isMainImage ? (
+                        <span className="absolute left-2 top-2 rounded-md bg-white/92 px-2 py-1 text-[11px] font-semibold text-sage">
+                          대표
+                        </span>
+                      ) : null}
+                    </div>
+                    <button
+                      className="rounded-md border border-ink/10 bg-white px-2 py-1.5 text-xs font-medium text-ink"
+                      onClick={() => setMainGalleryImage(item.id)}
+                      type="button"
+                    >
+                      대표로
+                    </button>
+                    <button
+                      className="rounded-md border border-rose/20 bg-white px-2 py-1.5 text-xs font-medium text-rose"
+                      onClick={() => removeGalleryImage(item.id)}
+                      type="button"
+                    >
+                      삭제
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
 
         <section
           className="grid gap-5 rounded-md border border-ink/10 bg-white/95 p-5 shadow-[0_18px_60px_rgba(36,36,36,0.05)] sm:p-6"
@@ -1082,142 +1198,6 @@ export function InvitationEditor({
             <Input label="식사 안내" value={config.venueGuide.meal} onChange={(value) => updateVenueGuide("meal", value)} />
           </div>
           <Textarea label="기타 안내" value={config.venueGuide.extra} onChange={(value) => updateVenueGuide("extra", value)} />
-        </section>
-
-        <section
-          className="grid gap-5 rounded-md border border-ink/10 bg-white/95 p-5 shadow-[0_18px_60px_rgba(36,36,36,0.05)] sm:p-6"
-          data-preview-target="gallery"
-        >
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-rose">Gallery</p>
-            <h2 className="mt-2 text-2xl font-semibold text-ink">사진 표현 방식</h2>
-            <p className="mt-2 text-sm leading-6 text-ink/55">
-              선택하면 왼쪽 미리보기와 공개 페이지에 바로 반영됩니다.
-            </p>
-          </div>
-          <div className="grid gap-3 md:grid-cols-3">
-            {[
-              {
-                id: "slide",
-                label: "슬라이드",
-                description: "대표 사진을 크게 보여주고 나머지는 넘겨보는 방식"
-              },
-              {
-                id: "full",
-                label: "전체보기",
-                description: "여러 장을 한눈에 볼 수 있는 정돈된 그리드"
-              },
-              {
-                id: "animated",
-                label: "애니메이션",
-                description: "사진마다 살짝 다른 위치감을 주는 감성형 배치"
-              }
-            ].map((item) => (
-              <button
-                className={`rounded-md border p-4 text-left transition ${
-                  config.galleryOptions.displayMode === item.id
-                    ? "border-sage bg-sage/10 shadow-[0_14px_36px_rgba(102,125,104,0.12)]"
-                    : "border-ink/10 bg-[#fbfcfb] hover:border-sage/35 hover:bg-white"
-                }`}
-                key={item.id}
-                onClick={() =>
-                  updateGalleryOption(
-                    "displayMode",
-                    item.id as InvitationConfig["galleryOptions"]["displayMode"]
-                  )
-                }
-                type="button"
-              >
-                <span
-                  className={`mb-3 inline-flex rounded-md px-2 py-1 text-[11px] font-semibold ${
-                    config.galleryOptions.displayMode === item.id
-                      ? "bg-white text-sage"
-                      : "bg-[#f4f0eb] text-ink/48"
-                  }`}
-                >
-                  {config.galleryOptions.displayMode === item.id ? "선택됨" : "옵션"}
-                </span>
-                <p className="font-medium text-ink">{item.label}</p>
-                <p className="mt-2 text-xs leading-5 text-ink/50">{item.description}</p>
-              </button>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <label className="flex items-center gap-2 rounded-md border border-ink/10 px-4 py-3 text-sm text-ink">
-              <input
-                checked={config.galleryOptions.enableZoom}
-                onChange={(event) => updateGalleryOption("enableZoom", event.target.checked)}
-                type="checkbox"
-              />
-              확대 가능
-            </label>
-            <label className="flex items-center gap-2 rounded-md border border-ink/10 px-4 py-3 text-sm text-ink">
-              <input
-                checked={config.galleryOptions.showSaveButton}
-                onChange={(event) => updateGalleryOption("showSaveButton", event.target.checked)}
-                type="checkbox"
-              />
-              저장 버튼 표시
-            </label>
-            <label className="inline-flex cursor-pointer rounded-md bg-ink px-5 py-3 text-sm font-medium text-white">
-              사진 업로드
-              <input
-                accept="image/*"
-                className="sr-only"
-                multiple
-                onChange={(event) => handleGalleryUpload(event.target.files)}
-                type="file"
-              />
-            </label>
-          </div>
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-medium text-ink">
-              등록된 사진 {gallery.length}장 · 최대 {GALLERY_MAX}장
-            </p>
-            <p className="text-xs text-ink/45">대표 이미지는 첫 화면과 미리보기에 사용됩니다.</p>
-          </div>
-          {galleryError ? <p className="text-sm text-rose">{galleryError}</p> : null}
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            {gallery.map((item, index) => {
-              const isMainImage = config.galleryOptions.mainImageId
-                ? config.galleryOptions.mainImageId === item.id
-                : index === 0;
-
-              return (
-              <div
-                className={`group relative aspect-[3/4] overflow-hidden rounded-md border bg-[#eef1ed] transition ${
-                  isMainImage
-                    ? "border-sage shadow-[0_18px_42px_rgba(102,125,104,0.18)] ring-2 ring-sage/15"
-                    : "border-white/80 hover:border-sage/35"
-                }`}
-                key={item.id}
-              >
-                <Image alt={item.alt ?? item.fileName} className="object-cover" fill src={item.src} unoptimized />
-                {isMainImage ? (
-                  <span className="absolute left-2 top-2 rounded-md bg-white/92 px-2 py-1 text-[11px] font-semibold text-sage shadow-sm">
-                    대표
-                  </span>
-                ) : null}
-                <div className="absolute inset-x-2 bottom-2 grid gap-1 opacity-0 transition group-hover:opacity-100">
-                  <button
-                    className="rounded-md bg-white/92 px-2 py-1.5 text-xs font-medium text-ink shadow-sm transition hover:bg-white"
-                    onClick={() => setMainGalleryImage(item.id)}
-                    type="button"
-                  >
-                    대표 이미지로 설정
-                  </button>
-                  <button
-                    className="rounded-md bg-white/92 px-2 py-1.5 text-xs font-medium text-rose shadow-sm transition hover:bg-white"
-                    onClick={() => removeGalleryImage(item.id)}
-                    type="button"
-                  >
-                    삭제
-                  </button>
-                </div>
-              </div>
-              );
-            })}
-          </div>
         </section>
 
         <section
