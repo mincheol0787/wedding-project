@@ -118,8 +118,8 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
                 ) : (
                   <div>
                     <dt className="text-ink/45">식전영상</dt>
-                    <dd className="mt-1 font-medium text-ink">품질 재정비 중</dd>
-                    <p className="mt-1 text-ink/55">청첩장 기능 안정성을 우선해 제작 요청을 잠시 막아두었습니다.</p>
+                    <dd className="mt-1 font-medium text-ink">브라우저에서 저장</dd>
+                    <p className="mt-1 text-ink/55">사진을 올리면 이 기기에서 영상 파일을 만듭니다.</p>
                   </div>
                 )}
               </dl>
@@ -132,15 +132,13 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
                 >
                   모바일 청첩장 수정
                 </Link>
-                {videoProductionFeature.enabled ? (
-                  <Link
-                    className="rounded-md border border-ink/15 px-4 py-3 text-center text-sm font-medium text-ink"
-                    href={`/dashboard/projects/${project.id}/video`}
-                    prefetch
-                  >
-                    식전영상 만들기
-                  </Link>
-                ) : null}
+                <Link
+                  className="rounded-md border border-ink/15 px-4 py-3 text-center text-sm font-medium text-ink"
+                  href={`/dashboard/projects/${project.id}/video`}
+                  prefetch
+                >
+                  식전영상 만들기
+                </Link>
                 <Link
                   className="rounded-md border border-ink/15 px-4 py-3 text-center text-sm font-medium text-ink"
                   href={
