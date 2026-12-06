@@ -2,14 +2,14 @@
 
 import NextImage from "next/image";
 import { useEffect, useRef, useState } from "react";
+import { paintFilmFrame } from "@/lib/video/film-paint";
 import {
   FILM_HEIGHT,
   FILM_MAX_PHOTOS,
   FILM_PHOTO_MS,
   FILM_TITLE_MS,
   FILM_WIDTH,
-  filmDurationMs,
-  filmFrame
+  filmDurationMs
 } from "@/lib/video/film-timeline";
 
 type BrowserFilmProps = {
@@ -24,8 +24,11 @@ type Shot = {
   caption: string;
 };
 
-const paper = "#f6f1ea";
-const ink = "#241c18";
+const sampleShots = [
+  { src: "/film/couple.jpg", caption: "처음 마주 본 날" },
+  { src: "/film/bouquet.jpg", caption: "작은 약속" },
+  { src: "/film/walk.jpg", caption: "같은 길" }
+];
 
 export function BrowserFilm({ brideName, groomName, weddingDate }: BrowserFilmProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -69,7 +72,7 @@ export function BrowserFilm({ brideName, groomName, weddingDate }: BrowserFilmPr
       if (!recordingRef.current) {
         const duration = filmDurationMs(shotsRef.current.length || 1);
         const time = shotsRef.current.length === 0 ? 0 : (now - start) % duration;
-        paintFrame(context, {
+        paintFilmFrame(context, {
           captions: shotsRef.current.map((shot) => shot.caption),
           dateLabel,
           images: imagesRef.current,
@@ -156,7 +159,7 @@ export function BrowserFilm({ brideName, groomName, weddingDate }: BrowserFilmPr
         <p className="text-sm font-semibold uppercase tracking-[0.18em] text-rose">Preview</p>
         <h2 className="mt-2 text-2xl font-semibold text-ink">식전 화면</h2>
         <p className="mt-2 text-sm leading-6 text-ink/60">
-          표지, 사진, 마무리 순서로 이어집니다. 음원은 직접 고른 파일만 들어갑니다.
+          그려진 배경 틀 한가운데에 사진을 맞추고, 천천히 확대되며 다음 사진으로 넘어갑니다.
         </p>
         <canvas
           className="mt-5 aspect-video w-full rounded-md bg-[#241c18]"
@@ -182,6 +185,31 @@ export function BrowserFilm({ brideName, groomName, weddingDate }: BrowserFilmPr
           <p className="mt-2 text-sm leading-6 text-ink/60">
             최대 {FILM_MAX_PHOTOS}장. 한 장에 {FILM_PHOTO_MS / 1000}초, 앞뒤 글자는 {FILM_TITLE_MS / 1000}초입니다.
           </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button
+              className="rounded-md border border-ink/15 px-4 py-2 text-sm font-medium text-ink"
+              onClick={() =>
+                setShots(
+                  sampleShots.map((shot, index) => ({
+                    id: `sample-${index}`,
+                    src: shot.src,
+                    caption: shot.caption
+                  }))
+                )
+              }
+              type="button"
+            >
+              샘플 사진으로 보기
+            </button>
+            <a
+              className="rounded-md border border-ink/15 px-4 py-2 text-sm font-medium text-ink"
+              href="/film/sample.mp4"
+              rel="noreferrer"
+              target="_blank"
+            >
+              샘플 영상 보기
+            </a>
+          </div>
           <label className="mt-4 grid cursor-pointer justify-items-center gap-1 rounded-md border border-dashed border-sage bg-[#f7faf6] px-4 py-6 text-center">
             <span className="font-semibold text-ink">사진 선택</span>
             <input
@@ -253,72 +281,6 @@ function formatWeddingDate(value?: string | null) {
   return new Intl.DateTimeFormat("ko-KR", { dateStyle: "long" }).format(date);
 }
 
-function paintFrame(
-  context: CanvasRenderingContext2D,
-  input: {
-    captions: string[];
-    dateLabel: string;
-    images: HTMLImageElement[];
-    names: string;
-    timeMs: number;
-  }
-) {
-  const frame = filmFrame(input.images.length, input.timeMs);
-  context.fillStyle = ink;
-  context.fillRect(0, 0, FILM_WIDTH, FILM_HEIGHT);
-
-  if (frame.kind === "opening" || input.images.length === 0) {
-    drawCard(context, "WEDDING DAY", input.names, input.dateLabel);
-    return;
-  }
-
-  if (frame.kind === "ending") {
-    drawCard(context, "THANK YOU", input.names, "함께해 주셔서 감사합니다");
-    return;
-  }
-
-  drawPhoto(context, input.images[frame.index], frame.progress, input.captions[frame.index] ?? "");
-  const fadeWindow = 0.18;
-  if (frame.progress > 1 - fadeWindow && frame.index < input.images.length - 1) {
-    context.save();
-    context.globalAlpha = (frame.progress - (1 - fadeWindow)) / fadeWindow;
-    drawPhoto(context, input.images[frame.index + 1], 0, input.captions[frame.index + 1] ?? "");
-    context.restore();
-  }
-}
-
-function drawCard(context: CanvasRenderingContext2D, kicker: string, title: string, line: string) {
-  context.fillStyle = paper;
-  context.textAlign = "center";
-  context.font = "500 22px sans-serif";
-  context.fillText(kicker, FILM_WIDTH / 2, 280);
-  context.font = "600 64px sans-serif";
-  context.fillText(title, FILM_WIDTH / 2, 370);
-  context.font = "400 28px sans-serif";
-  context.fillText(line, FILM_WIDTH / 2, 440);
-}
-
-function drawPhoto(context: CanvasRenderingContext2D, image: HTMLImageElement | undefined, progress: number, caption: string) {
-  if (!image) {
-    return;
-  }
-  const scale = 1 + progress * 0.06;
-  const ratio = image.width / image.height;
-  const canvasRatio = FILM_WIDTH / FILM_HEIGHT;
-  const width = ratio > canvasRatio ? FILM_HEIGHT * ratio * scale : FILM_WIDTH * scale;
-  const height = ratio > canvasRatio ? FILM_HEIGHT * scale : (FILM_WIDTH / ratio) * scale;
-  context.drawImage(image, (FILM_WIDTH - width) / 2, (FILM_HEIGHT - height) / 2, width, height);
-  if (!caption) {
-    return;
-  }
-  context.fillStyle = "rgba(36,28,24,0.45)";
-  context.fillRect(0, FILM_HEIGHT - 92, FILM_WIDTH, 92);
-  context.fillStyle = paper;
-  context.textAlign = "center";
-  context.font = "500 32px sans-serif";
-  context.fillText(caption, FILM_WIDTH / 2, FILM_HEIGHT - 40);
-}
-
 async function recordCanvas(input: {
   audioFile: File | null;
   canvas: HTMLCanvasElement;
@@ -331,7 +293,7 @@ async function recordCanvas(input: {
   if (!context) {
     throw new Error("영상을 그릴 수 없습니다.");
   }
-  paintFrame(context, { ...input, timeMs: 0 });
+  paintFilmFrame(context, { ...input, timeMs: 0 });
   const stream = input.canvas.captureStream(30);
   const audio = await attachAudio(input.audioFile, stream).catch(() => null);
   const mimeType = pickMimeType();
@@ -351,7 +313,7 @@ async function recordCanvas(input: {
   await new Promise<void>((resolve) => {
     const tick = (now: number) => {
       const time = now - started;
-      paintFrame(context, { ...input, timeMs: time });
+      paintFilmFrame(context, { ...input, timeMs: time });
       if (time >= duration) {
         resolve();
         return;
