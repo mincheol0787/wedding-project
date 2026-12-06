@@ -35,7 +35,8 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
 
   const nextEvent = project.scheduleEvents.find((event) => !event.isCompleted) ?? null;
   const daysLeft = nextEvent ? getDaysDiff(nextEvent.startsAt) : null;
-  const latestVideoProduction = videoProductionFeature.enabled ? project.renderJobs[0] ?? null : null;
+  const latestVideoProduction =
+    videoProductionFeature.enabled && "renderJobs" in project ? project.renderJobs[0] ?? null : null;
 
   return (
     <main className="min-h-screen bg-porcelain px-6 py-8">

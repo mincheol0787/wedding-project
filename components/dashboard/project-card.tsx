@@ -15,8 +15,6 @@ type ProjectCardProps = {
     publicSlug: string;
     status: InvitationStatus;
   } | null;
-  mediaCount: number;
-  renderJobCount: number;
   latestRenderJob?: {
     id: string;
     status: string;
@@ -56,8 +54,6 @@ export function ProjectCard({
   weddingDate,
   status,
   invitation,
-  mediaCount,
-  renderJobCount,
   latestRenderJob
 }: ProjectCardProps) {
   const formattedDate = weddingDate
@@ -86,20 +82,10 @@ export function ProjectCard({
         ) : null}
       </div>
 
-      <dl className="mt-6 grid gap-3 border-y border-ink/10 py-4 text-sm md:grid-cols-3">
+      <dl className="mt-6 grid gap-3 border-y border-ink/10 py-4 text-sm">
         <div>
           <dt className="text-ink/45">예식일</dt>
           <dd className="mt-1 font-medium text-ink">{formattedDate}</dd>
-        </div>
-        <div>
-          <dt className="text-ink/45">사진/파일</dt>
-          <dd className="mt-1 font-medium text-ink">{mediaCount}개</dd>
-        </div>
-        <div>
-          <dt className="text-ink/45">제작 상태</dt>
-          <dd className="mt-1 font-medium text-ink">
-            {videoProductionFeature.enabled ? `영상 ${renderJobCount}건` : "청첩장 중심"}
-          </dd>
         </div>
       </dl>
 

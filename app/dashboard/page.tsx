@@ -53,9 +53,6 @@ export default async function DashboardPage() {
                 weddingDate={project.weddingDate}
                 status={project.status}
                 invitation={project.invitationProject}
-                mediaCount={project._count.mediaAssets}
-                renderJobCount={project._count.renderJobs}
-                latestRenderJob={project.renderJobs[0]}
               />
             ))}
           </div>
