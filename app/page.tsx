@@ -95,6 +95,24 @@ export default async function HomePage() {
           </a>
         </section>
 
+        <section className="px-6 py-14" id="film">
+          <div className="mx-auto max-w-4xl">
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-rose">Sample film</p>
+            <h2 className="mt-3 text-3xl font-semibold text-ink">샘플 식전영상</h2>
+            <p className="mt-3 text-sm leading-7 text-ink/65">
+              그려진 배경 틀 안에 사진을 맞추고, 천천히 확대되며 다음 장으로 넘어갑니다.
+            </p>
+            <video
+              className="mt-6 aspect-video w-full rounded-md bg-[#241c18]"
+              controls
+              playsInline
+              poster="/film/poster.png"
+              preload="metadata"
+              src="/film/sample.mp4"
+            />
+          </div>
+        </section>
+
         <section className="px-6 py-20" id="service">
           <div className="mx-auto max-w-7xl">
             <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:items-end">
