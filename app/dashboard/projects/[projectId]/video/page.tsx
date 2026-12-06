@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { normalizeVideoRenderJobItem } from "@/components/video/types";
+import { BrowserFilm } from "@/components/video/browser-film";
 import { VideoProductionWorkspace } from "@/components/video/video-production-workspace";
 import { videoProductionFeature } from "@/lib/features";
 import { getWeddingProjectForVideoEditor } from "@/server/projects/service";
@@ -29,33 +30,21 @@ export default async function VideoEditorPage({ params }: VideoEditorPageProps) 
 
   if (!videoProductionFeature.enabled) {
     return (
-      <main className="min-h-screen bg-porcelain px-6 py-10">
-        <section className="mx-auto max-w-4xl">
+      <main className="min-h-screen bg-porcelain px-4 py-8 sm:px-6">
+        <section className="mx-auto max-w-6xl">
           <Link className="text-sm font-medium text-ink/55" href={`/dashboard/projects/${project.id}`} prefetch>
             내 작업으로 돌아가기
           </Link>
-          <div className="mt-8 rounded-md border border-ink/10 bg-white p-8 shadow-sm">
-            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-rose">Video Production Paused</p>
-            <h1 className="mt-4 text-4xl font-semibold text-ink">{videoProductionFeature.disabledTitle}</h1>
-            <p className="mt-4 max-w-2xl text-base leading-8 text-ink/65">
-              {videoProductionFeature.disabledMessage}
-            </p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <Link
-                className="rounded-md bg-ink px-5 py-3 text-sm font-medium text-white"
-                href={`/dashboard/projects/${project.id}/invitation`}
-                prefetch
-              >
-                청첩장 수정하기
-              </Link>
-              <Link
-                className="rounded-md border border-ink/15 px-5 py-3 text-sm font-medium text-ink"
-                href={`/dashboard/projects/${project.id}`}
-                prefetch
-              >
-                작업 관리로 이동
-              </Link>
-            </div>
+          <h1 className="mt-6 text-3xl font-semibold text-ink sm:text-4xl">식전영상 만들기</h1>
+          <p className="mt-3 max-w-2xl text-sm leading-7 text-ink/65">
+            사진을 올리면 이 브라우저에서 16:9 영상을 만들어 저장합니다. 서버에 영상을 올리지 않습니다.
+          </p>
+          <div className="mt-8">
+            <BrowserFilm
+              brideName={project.brideName}
+              groomName={project.groomName}
+              weddingDate={project.weddingDate?.toISOString()}
+            />
           </div>
         </section>
       </main>
