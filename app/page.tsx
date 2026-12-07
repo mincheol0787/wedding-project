@@ -98,18 +98,27 @@ export default async function HomePage() {
         <section className="px-6 py-14" id="film">
           <div className="mx-auto max-w-4xl">
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-rose">Sample film</p>
-            <h2 className="mt-3 text-3xl font-semibold text-ink">샘플 식전영상</h2>
+            <h2 className="mt-3 text-3xl font-semibold text-ink">샘플 식전영상 3편</h2>
             <p className="mt-3 text-sm leading-7 text-ink/65">
-              그려진 배경 틀 안에 사진을 맞추고, 천천히 확대되며 다음 장으로 넘어갑니다.
+              사진 6장이 각 배경 위에 앉습니다. 45초. 재생 버튼을 누르면 바로 나옵니다. 반주는 그 곡이 아니라, 같은 분위기로 만든 짧은 음악입니다.
             </p>
-            <video
-              className="mt-6 aspect-video w-full rounded-md bg-[#241c18]"
-              controls
-              playsInline
-              poster="/film/poster.png"
-              preload="metadata"
-              src="/film/sample.mp4"
-            />
+            <div className="mt-8 grid gap-8">
+              <article>
+                <h3 className="text-xl font-semibold text-ink">처음 든 마음</h3>
+                <p className="mt-1 text-sm text-ink/60">밝은 편지지. 사랑인가 봐처럼 낮고 가벼운 쪽.</p>
+                <video className="mt-3 aspect-video w-full rounded-md bg-[#241c18]" controls playsInline poster="/film/love.png" preload="metadata" src="/film/love.mp4" />
+              </article>
+              <article>
+                <h3 className="text-xl font-semibold text-ink">작은 상자</h3>
+                <p className="mt-1 text-sm text-ink/60">리본이 사진 위를 지나는 상자. 선물처럼 따뜻한 쪽.</p>
+                <video className="mt-3 aspect-video w-full rounded-md bg-[#241c18]" controls playsInline poster="/film/gift.png" preload="metadata" src="/film/gift.mp4" />
+              </article>
+              <article>
+                <h3 className="text-xl font-semibold text-ink">같은 밤</h3>
+                <p className="mt-1 text-sm text-ink/60">별이 있는 밤하늘 창. 우주를 건너처럼 어두운 쪽.</p>
+                <video className="mt-3 aspect-video w-full rounded-md bg-[#241c18]" controls playsInline poster="/film/night.png" preload="metadata" src="/film/night.mp4" />
+              </article>
+            </div>
           </div>
         </section>
 
