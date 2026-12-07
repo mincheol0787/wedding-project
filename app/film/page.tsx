@@ -5,19 +5,19 @@ import { AppTopNav } from "@/components/layout/app-top-nav";
 const films = [
   {
     title: "처음 든 마음",
-    text: "밝은 편지지 위에 폴라로이드가 앉습니다. 사랑인가 봐처럼 낮고 가벼운 쪽입니다.",
+    text: "제목, 꽃밭, 필름 세 칸, 폴라로이드로 넘어갑니다. 사랑인가 봐처럼 낮고 가벼운 쪽입니다.",
     src: "/film/love.mp4",
     poster: "/film/love.png"
   },
   {
     title: "작은 상자",
-    text: "크라프트 상자 안에서 사진이 바뀌고, 리본은 사진 위에 남아 있습니다. 선물처럼 따뜻한 쪽입니다.",
+    text: "꽃 위 폴라로이드에서 들판 사진, 두 장 나란히, 필름으로 넘어갑니다. 선물처럼 따뜻한 쪽입니다.",
     src: "/film/gift.mp4",
     poster: "/film/gift.png"
   },
   {
     title: "같은 밤",
-    text: "밤하늘 창 안으로 사진이 들어옵니다. 우주를 건너처럼 어두운 쪽입니다.",
+    text: "청첩 카드로 열고, 밤 사진과 필름을 지나 바다에서 닫습니다. 우주를 건너와 아로하처럼 잔잔한 쪽입니다.",
     src: "/film/night.mp4",
     poster: "/film/night.png"
   }
@@ -36,7 +36,7 @@ export default async function FilmSamplePage() {
           </Link>
           <h1 className="mt-6 text-3xl font-semibold sm:text-4xl">샘플 식전영상 3편</h1>
           <p className="mt-3 max-w-2xl text-sm leading-7 text-ink/65">
-            한 편에 사진 6장, 길이는 45초입니다. 김세정, 멜로망스, 백예린의 음원은 저작권 때문에 넣지 않았고, 각 분위기에 맞춘 짧은 반주만 들립니다. 아로하와 선물은 둘 다 잔잔해서, 이번엔 상자 한 편으로 모았습니다.
+            한 편은 약 1분, 화면은 1920×1080입니다. 사진이 화면을 채우고 필름과 청첩 장면으로 넘어갑니다. 김세정, 멜로망스, 조정석, 백예린의 음원과 가사는 저작권 때문에 넣지 않았고, 각 분위기의 짧은 반주만 들립니다.
           </p>
           <div className="mt-8 grid gap-10">
             {films.map((film) => (
