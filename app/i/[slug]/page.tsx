@@ -6,6 +6,8 @@ import { InvitationView, type InvitationViewData } from "@/components/invitation
 import { AppTopNav } from "@/components/layout/app-top-nav";
 import { createDefaultInvitationConfig } from "@/lib/invitation/types";
 import { shareCard } from "@/lib/invitation/share";
+import { isAfterWedding } from "@/lib/invitation/calendar";
+import { thanksConfig } from "@/lib/invitation/thanks";
 import { getPublishedInvitationBySlug } from "@/server/invitations/public-query";
 
 type InvitationPageProps = {
@@ -28,16 +30,26 @@ export async function generateMetadata({ params }: InvitationPageProps): Promise
     return { title: "청첩장을 찾을 수 없습니다", robots: { index: false, follow: false } };
   }
 
+  const eventDate = invitation.eventDate ?? invitation.weddingProject.weddingDate;
+  if (showsThanks(invitation.parsedConfig, eventDate)) {
+    const names = `${invitation.weddingProject.groomName} · ${invitation.weddingProject.brideName}`;
+    return invitationMetadata(`${names} 감사 인사`, invitation.parsedConfig.thanks.message.split("\n")[0], slug);
+  }
+
   const card = shareCard({
     groomName: invitation.weddingProject.groomName,
     brideName: invitation.weddingProject.brideName,
-    eventDate: invitation.eventDate ?? invitation.weddingProject.weddingDate,
+    eventDate,
     venueName: invitation.venueName ?? invitation.weddingProject.venueName,
     config: invitation.parsedConfig,
     gallery: invitation.parsedGallery
   });
 
   return invitationMetadata(card.title, card.description, slug);
+}
+
+function showsThanks(config: InvitationViewData["config"], eventDate: Date | null) {
+  return config.thanks.enabled && isAfterWedding(eventDate);
 }
 
 function invitationMetadata(title: string, description: string, slug: string): Metadata {
@@ -89,6 +101,8 @@ export default async function InvitationPage({ params }: InvitationPageProps) {
     notFound();
   }
 
+  const eventDate = invitation.eventDate ?? invitation.weddingProject.weddingDate;
+  const afterWedding = showsThanks(invitation.parsedConfig, eventDate);
   const viewData: InvitationViewData = {
     mode: "published",
     slug,
@@ -101,8 +115,9 @@ export default async function InvitationPage({ params }: InvitationPageProps) {
     brideMotherName: invitation.brideMotherName,
     contactPhoneGroom: invitation.contactPhoneGroom,
     contactPhoneBride: invitation.contactPhoneBride,
-    eventDate: invitation.eventDate ?? invitation.weddingProject.weddingDate,
-    greeting: invitation.greeting,
+    eventDate,
+    greeting: afterWedding ? invitation.parsedConfig.thanks.message : invitation.greeting,
+    afterWedding,
     venueName: invitation.venueName ?? invitation.weddingProject.venueName,
     venueAddress: invitation.venueAddress ?? invitation.weddingProject.venueAddress,
     venueDetail: invitation.venueDetail,
@@ -110,7 +125,7 @@ export default async function InvitationPage({ params }: InvitationPageProps) {
     mapLat: invitation.mapLat ? Number(invitation.mapLat) : null,
     mapLng: invitation.mapLng ? Number(invitation.mapLng) : null,
     gallery: invitation.parsedGallery,
-    config: invitation.parsedConfig,
+    config: afterWedding ? thanksConfig(invitation.parsedConfig) : invitation.parsedConfig,
     rsvpEnabled: invitation.rsvpEnabled,
     guestbookEnabled: invitation.guestbookEnabled,
     nameOrder: invitation.shareLink?.overrides.nameOrder,

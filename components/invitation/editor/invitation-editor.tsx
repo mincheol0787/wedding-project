@@ -22,6 +22,7 @@ import {
   type InvitationTemplateId
 } from "@/lib/invitation/types";
 import { upload } from "@vercel/blob/client";
+import { thanksConfig } from "@/lib/invitation/thanks";
 import { BGM_MAX_BYTES, GALLERY_MAX, type InvitationSaveIntent } from "@/lib/invitation/publish";
 import { createId } from "@/lib/video/editor-state";
 
@@ -122,6 +123,7 @@ export function InvitationEditor({
   const [placeSearchError, setPlaceSearchError] = useState<string>();
   const [galleryError, setGalleryError] = useState<string>();
   const [bgmStatus, setBgmStatus] = useState<string>();
+  const [thanksPreview, setThanksPreview] = useState(false);
 
   async function handleBgmFile(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -683,10 +685,10 @@ export function InvitationEditor({
               brideName={form.brideName}
               contactPhoneBride={form.contactPhoneBride}
               contactPhoneGroom={form.contactPhoneGroom}
-              config={config}
+              config={thanksPreview ? thanksConfig(config) : config}
               eventDate={form.eventDate}
               gallery={gallery}
-              greeting={form.greeting}
+              greeting={thanksPreview ? config.thanks.message : form.greeting}
               groomName={form.groomName}
               mapLat={form.mapLat}
               mapLng={form.mapLng}
@@ -1011,6 +1013,42 @@ export function InvitationEditor({
               ) : null}
             </div>
           </div>
+        </section>
+
+        <section className="grid gap-4 rounded-md border border-ink/10 bg-white/95 p-5 shadow-[0_18px_60px_rgba(36,36,36,0.05)] sm:p-6">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-rose">After the wedding</p>
+            <h2 className="mt-2 text-2xl font-semibold text-ink">예식 후 감사 페이지</h2>
+            <p className="mt-2 text-sm leading-6 text-ink/62">
+              예식 다음 날 0시(한국 시간)부터 같은 주소가 감사 페이지로 바뀝니다. 참석 응답, 계좌, 길찾기, 달력은 숨기고 사진과
+              방명록은 그대로 보여 줘요.
+            </p>
+          </div>
+          <label className="flex items-center gap-2 text-sm font-medium text-ink">
+            <input
+              checked={config.thanks.enabled}
+              onChange={(event) =>
+                setConfig((current) => ({ ...current, thanks: { ...current.thanks, enabled: event.target.checked } }))
+              }
+              type="checkbox"
+            />
+            예식 후 감사 페이지로 바꾸기
+          </label>
+          <label className="grid gap-2 text-sm font-medium text-ink">
+            감사 인사 문구
+            <textarea
+              className="min-h-28 rounded-md border border-ink/12 bg-[#fbfcfb] px-4 py-3 text-sm outline-none"
+              maxLength={1000}
+              onChange={(event) =>
+                setConfig((current) => ({ ...current, thanks: { ...current.thanks, message: event.target.value } }))
+              }
+              value={config.thanks.message}
+            />
+          </label>
+          <label className="flex items-center gap-2 text-sm text-ink/70">
+            <input checked={thanksPreview} onChange={(event) => setThanksPreview(event.target.checked)} type="checkbox" />
+            미리보기를 감사 페이지로 보기
+          </label>
         </section>
 
         <section className="grid gap-4 rounded-md border border-ink/10 bg-white/95 p-5 shadow-[0_18px_60px_rgba(36,36,36,0.05)] sm:p-6">

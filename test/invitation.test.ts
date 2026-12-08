@@ -13,6 +13,8 @@ import { applyShareLink, parseShareLinkOverrides } from "../lib/invitation/share
 import { parseLedgerCsv, planLedgerImport } from "../lib/invitation/ledger-import";
 import { ledgerSummary } from "../lib/invitation/ledger";
 import { guaranteeEstimate, parseGuaranteeSettings, rsvpCounts } from "../lib/invitation/guarantee";
+import { isAfterWedding } from "../lib/invitation/calendar";
+import { thanksConfig } from "../lib/invitation/thanks";
 
 test("gallery accepts a small jpeg and rejects a huge payload", () => {
   assert.equal(assertGallery([{ src: "data:image/jpeg;base64,aaaa" }]).ok, true);
@@ -248,4 +250,19 @@ test("guarantee estimate follows the published formula", () => {
   const fewInvited = guaranteeEstimate(counts, parseGuaranteeSettings({ invitedGroom: 3 }));
   assert.equal(fewInvited.noReply, 0, "invited below responders counts as no one left");
   assert.equal(parseGuaranteeSettings({}).noReplyRate, 60);
+});
+
+test("thanks page starts at midnight KST the day after the wedding", () => {
+  const wedding = new Date("2027-05-15T12:30:00+09:00");
+  assert.equal(isAfterWedding(wedding, new Date("2027-05-15T23:59:00+09:00")), false);
+  assert.equal(isAfterWedding(wedding, new Date("2027-05-16T00:00:00+09:00")), true);
+  assert.equal(isAfterWedding(null, new Date("2030-01-01T00:00:00Z")), false);
+
+  const config = createDefaultInvitationConfig("soft-rose");
+  assert.equal(config.thanks.enabled, true);
+  const thanks = thanksConfig(config);
+  assert.deepEqual(
+    [thanks.visibility.rsvp, thanks.visibility.gift, thanks.visibility.location, thanks.visibility.calendar, thanks.visibility.gallery],
+    [false, false, false, false, true]
+  );
 });

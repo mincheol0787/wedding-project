@@ -137,6 +137,15 @@ export const invitationShareSchema = z.object({
   imageId: z.string().default("")
 });
 
+export const DEFAULT_THANKS_MESSAGE =
+  "저희 두 사람의 새 출발을 축하해 주셔서 진심으로 감사합니다.\n보내 주신 마음 잊지 않고 예쁘게 잘 살겠습니다.";
+
+// 예식 다음 날부터 같은 주소를 감사 페이지로 바꾼다.
+export const invitationThanksSchema = z.object({
+  enabled: z.boolean().default(true),
+  message: z.string().max(1000).default(DEFAULT_THANKS_MESSAGE)
+});
+
 export const invitationConfigSchema = z.object({
   templateId: z.enum(invitationTemplateIds).default("soft-rose"),
   sectionOrder: z.array(z.enum(invitationSectionIds)).default(invitationSectionIds.slice()),
@@ -151,7 +160,8 @@ export const invitationConfigSchema = z.object({
   bankAccounts: z.array(bankAccountSchema).default([]),
   declineWreath: z.boolean().default(false),
   bgmUrl: z.string().max(500).default(""),
-  share: invitationShareSchema.default(() => invitationShareSchema.parse({}))
+  share: invitationShareSchema.default(() => invitationShareSchema.parse({})),
+  thanks: invitationThanksSchema.default(() => invitationThanksSchema.parse({}))
 });
 
 export type InvitationGalleryItem = z.infer<typeof invitationGalleryItemSchema>;
@@ -203,7 +213,8 @@ export function createDefaultInvitationConfig(
     bankAccounts: [],
     declineWreath: false,
     bgmUrl: "",
-    share: invitationShareSchema.parse({})
+    share: invitationShareSchema.parse({}),
+    thanks: invitationThanksSchema.parse({})
   };
 }
 
