@@ -12,6 +12,7 @@ import { hashPassword, verifyPassword } from "../server/auth/password";
 import { applyShareLink, parseShareLinkOverrides } from "../lib/invitation/share-links";
 import { parseLedgerCsv, planLedgerImport } from "../lib/invitation/ledger-import";
 import { ledgerSummary } from "../lib/invitation/ledger";
+import { guaranteeEstimate, parseGuaranteeSettings, rsvpCounts } from "../lib/invitation/guarantee";
 
 test("gallery accepts a small jpeg and rejects a huge payload", () => {
   assert.equal(assertGallery([{ src: "data:image/jpeg;base64,aaaa" }]).ok, true);
@@ -223,4 +224,28 @@ test("ledger csv parses five columns and merges by phone", () => {
   assert.equal(summary.total, 150000);
   assert.equal(summary.thanked, 1);
   assert.deepEqual(summary.sides.GROOM, { count: 2, amount: 100000 });
+});
+
+test("guarantee estimate follows the published formula", () => {
+  const counts = rsvpCounts([
+    { attendance: "ATTENDING", guestCount: 2, childCount: 1 },
+    { attendance: "ATTENDING", guestCount: 1, childCount: 0 },
+    { attendance: "UNDECIDED", guestCount: 2, childCount: 0 },
+    { attendance: "NOT_ATTENDING", guestCount: 0, childCount: 0 }
+  ]);
+  assert.deepEqual(counts, { attendingAdults: 3, attendingChildren: 1, undecidedPeople: 2, respondedPeople: 7 });
+
+  const settings = parseGuaranteeSettings({ mealPrice: 50000, childMealPrice: 30000, invitedGroom: 60, invitedBride: 47, guarantee: 70 });
+  const result = guaranteeEstimate(counts, settings);
+  // 미응답 = 107 - 7 = 100, 예상 = 4 + 2×0.5 + 100×0.6 = 65
+  assert.equal(result.noReply, 100);
+  assert.deepEqual(result.min, { people: 4, cost: 3 * 50000 + 30000 });
+  assert.equal(result.expected.people, 65);
+  assert.equal(result.expected.cost, 180000 + 61 * 50000);
+  assert.equal(result.max.people, 106);
+  assert.deepEqual(result.guarantee, { people: 70, cost: 3_500_000, diff: 5 });
+
+  const fewInvited = guaranteeEstimate(counts, parseGuaranteeSettings({ invitedGroom: 3 }));
+  assert.equal(fewInvited.noReply, 0, "invited below responders counts as no one left");
+  assert.equal(parseGuaranteeSettings({}).noReplyRate, 60);
 });

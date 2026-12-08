@@ -212,6 +212,8 @@ model ProjectScheduleEvent {
   isAllDay          Boolean          @default(false)
   isCompleted       Boolean          @default(false)
   sortOrder         Int              @default(0)
+  // 보증인원 마감처럼 앱이 만든 일정의 이름표. 사용자가 만든 일정은 비어 있다.
+  systemKey         String?
 
   weddingProject    WeddingProject   @relation(fields: [weddingProjectId], references: [id], onDelete: Cascade)
 
@@ -219,6 +221,7 @@ model ProjectScheduleEvent {
   updatedAt         DateTime         @updatedAt
   deletedAt         DateTime?
 
+  @@unique([weddingProjectId, systemKey])
   @@index([weddingProjectId, startsAt])
   @@index([weddingProjectId, isCompleted])
   @@index([deletedAt])
@@ -324,6 +327,7 @@ model InvitationProject {
   rsvpEnabled         Boolean           @default(true)
   guestbookEnabled    Boolean           @default(true)
   config              Json?
+  guaranteeSettings   Json?
 
   weddingProject      WeddingProject    @relation(fields: [weddingProjectId], references: [id], onDelete: Cascade)
   template            Template?         @relation(fields: [templateId], references: [id], onDelete: SetNull)
