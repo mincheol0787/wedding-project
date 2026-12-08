@@ -254,6 +254,28 @@ export function InvitationLivePreview({
             );
           }
 
+          if (sectionId === "notice") {
+            const notices = config.notices.filter((notice) => notice.title.trim() || notice.body.trim());
+            if (!config.visibility.notice || !notices.length) {
+              return null;
+            }
+
+            return wrapPreviewSection(
+              sectionId,
+              <section className="border-t border-[#edf0eb] px-5 py-5" key={sectionId}>
+                <h4 className="text-center text-lg font-semibold text-ink">안내 사항</h4>
+                <div className="mt-4 grid gap-2">
+                  {notices.map((notice) => (
+                    <div className="rounded-md bg-[#f4f7f2] p-3 text-sm text-ink/70" key={notice.id}>
+                      {notice.title ? <p className="font-medium text-ink">{notice.title}</p> : null}
+                      {notice.body ? <p className="mt-1 whitespace-pre-wrap leading-6">{notice.body}</p> : null}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            );
+          }
+
           if (sectionId === "contacts") {
             if (!config.visibility.contacts || (!contactPhoneGroom && !contactPhoneBride)) {
               return null;

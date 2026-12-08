@@ -9,11 +9,16 @@ export type InvitationGalleryDisplayMode = (typeof invitationGalleryDisplayModes
 export const invitationFontPresets = ["serif", "modern", "romantic"] as const;
 export type InvitationFontPreset = (typeof invitationFontPresets)[number];
 
+export const invitationFontScales = ["normal", "large", "xlarge"] as const;
+export const invitationEffects = ["none", "petal", "snow"] as const;
+export const NOTICE_MAX = 6;
+
 export const invitationSectionIds = [
   "intro",
   "calendar",
   "gallery",
   "location",
+  "notice",
   "contacts",
   "gift",
   "rsvp",
@@ -105,7 +110,11 @@ export const invitationDesignSchema = z.object({
   heroTextColor: z.string().default("#fff0d0"),
   heroOffsetY: z.number().min(-40).max(40).default(0),
   heroMotionSpeed: z.number().min(0.5).max(8).default(3.7),
-  autoFocus: z.boolean().default(true)
+  autoFocus: z.boolean().default(true),
+  // 어르신 하객을 위한 본문 글자 크기
+  fontScale: z.enum(invitationFontScales).default("normal"),
+  effect: z.enum(invitationEffects).default("none"),
+  countdown: z.boolean().default(false)
 });
 
 export const invitationPlaceSearchSchema = z.object({
@@ -120,6 +129,7 @@ export const invitationVisibilitySchema = z.object({
   essentialNames: z.literal(true).default(true),
   essentialDate: z.literal(true).default(true),
   essentialVenue: z.literal(true).default(true),
+  notice: z.boolean().default(true),
   greeting: z.boolean().default(true),
   calendar: z.boolean().default(true),
   gallery: z.boolean().default(true),
@@ -134,6 +144,25 @@ export const invitationVisibilitySchema = z.object({
 export const invitationShareSchema = z.object({
   title: z.string().max(200).default(""),
   description: z.string().max(300).default(""),
+  imageId: z.string().default("")
+});
+
+export const invitationNoticeSchema = z.object({
+  id: z.string(),
+  title: z.string().max(40),
+  body: z.string().max(500)
+});
+
+// 혼주 고인 표기
+export const invitationDeceasedSchema = z.object({
+  groomFather: z.boolean().default(false),
+  groomMother: z.boolean().default(false),
+  brideFather: z.boolean().default(false),
+  brideMother: z.boolean().default(false)
+});
+
+export const invitationEndingSchema = z.object({
+  message: z.string().max(500).default(""),
   imageId: z.string().default("")
 });
 
@@ -161,7 +190,11 @@ export const invitationConfigSchema = z.object({
   declineWreath: z.boolean().default(false),
   bgmUrl: z.string().max(500).default(""),
   share: invitationShareSchema.default(() => invitationShareSchema.parse({})),
-  thanks: invitationThanksSchema.default(() => invitationThanksSchema.parse({}))
+  thanks: invitationThanksSchema.default(() => invitationThanksSchema.parse({})),
+  notices: z.array(invitationNoticeSchema).max(NOTICE_MAX).default([]),
+  deceased: invitationDeceasedSchema.default(() => invitationDeceasedSchema.parse({})),
+  ending: invitationEndingSchema.default(() => invitationEndingSchema.parse({})),
+  rsvpPopup: z.boolean().default(false)
 });
 
 export type InvitationGalleryItem = z.infer<typeof invitationGalleryItemSchema>;
@@ -172,16 +205,17 @@ export type InvitationGalleryOptions = z.infer<typeof invitationGalleryOptionsSc
 export type InvitationDesign = z.infer<typeof invitationDesignSchema>;
 export type InvitationPlaceSearch = z.infer<typeof invitationPlaceSearchSchema>;
 export type InvitationVisibility = z.infer<typeof invitationVisibilitySchema>;
+export type InvitationNotice = z.infer<typeof invitationNoticeSchema>;
 export type InvitationConfig = z.infer<typeof invitationConfigSchema>;
 
 export function getDefaultSectionOrder(templateId: InvitationTemplateId): InvitationSectionId[] {
   switch (templateId) {
     case "clean-garden":
-      return ["intro", "calendar", "location", "contacts", "gallery", "rsvp", "gift", "guestbook"];
+      return ["intro", "calendar", "location", "notice", "contacts", "gallery", "rsvp", "gift", "guestbook"];
     case "classic-letter":
-      return ["intro", "calendar", "gallery", "gift", "location", "contacts", "guestbook", "rsvp"];
+      return ["intro", "calendar", "gallery", "gift", "location", "notice", "contacts", "guestbook", "rsvp"];
     default:
-      return ["intro", "calendar", "gallery", "location", "contacts", "gift", "rsvp", "guestbook"];
+      return ["intro", "calendar", "gallery", "location", "notice", "contacts", "gift", "rsvp", "guestbook"];
   }
 }
 
@@ -214,7 +248,11 @@ export function createDefaultInvitationConfig(
     declineWreath: false,
     bgmUrl: "",
     share: invitationShareSchema.parse({}),
-    thanks: invitationThanksSchema.parse({})
+    thanks: invitationThanksSchema.parse({}),
+    notices: [],
+    deceased: invitationDeceasedSchema.parse({}),
+    ending: invitationEndingSchema.parse({}),
+    rsvpPopup: false
   };
 }
 
@@ -226,6 +264,11 @@ export function normalizeSectionOrder(
   // 달력은 나중에 추가된 섹션이라, 예전에 저장된 순서에는 인사말 바로 뒤에 끼워 넣는다.
   if (!preferred.includes("calendar")) {
     preferred.splice(preferred.indexOf("intro") + 1, 0, "calendar");
+  }
+  // 안내사항도 나중에 추가돼, 오시는 길 바로 뒤에 둔다.
+  if (!preferred.includes("notice")) {
+    const at = preferred.indexOf("location");
+    preferred.splice(at < 0 ? preferred.length : at + 1, 0, "notice");
   }
   const merged = [...preferred, ...getDefaultSectionOrder(templateId), ...invitationSectionIds];
 
