@@ -9,34 +9,11 @@ import {
   updateProjectScheduleEvent,
   toggleProjectScheduleEvent
 } from "@/server/projects/service";
+import { createScheduleSchema, updateScheduleSchema } from "@/lib/project/schedule";
 import { parseKstDateTime } from "@/lib/time";
 import { z } from "zod";
 
-const createScheduleSchema = z.object({
-  title: z.string().trim().min(1, "일정 제목을 입력해주세요."),
-  description: z.string().trim().optional(),
-  category: z.enum([
-    "MEETING",
-    "VENUE",
-    "STUDIO",
-    "DRESS",
-    "MAKEUP",
-    "INVITATION",
-    "VIDEO",
-    "PAYMENT",
-    "TODO"
-  ]),
-  date: z.string().min(1, "날짜를 선택해주세요."),
-  time: z.string().optional(),
-  isAllDay: z.boolean().default(false)
-});
-
 const toggleScheduleSchema = z.object({
-  eventId: z.string().min(1),
-  isCompleted: z.boolean()
-});
-
-const updateScheduleSchema = createScheduleSchema.extend({
   eventId: z.string().min(1),
   isCompleted: z.boolean()
 });

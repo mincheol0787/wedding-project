@@ -111,7 +111,8 @@ export default async function InvitationPage({ params }: InvitationPageProps) {
       id: entry.id,
       name: entry.name,
       message: entry.message,
-      isPrivate: entry.isPrivate
+      isPrivate: entry.isPrivate,
+      canEdit: Boolean(entry.passwordHash)
     }))
   };
 
@@ -182,13 +183,15 @@ function buildSampleInvitation(): InvitationViewData {
         id: "sample-message-1",
         name: "지연",
         message: "두 분의 시작을 진심으로 축하해요. 오래도록 다정한 하루가 계속되길 바라요.",
-        isPrivate: false
+        isPrivate: false,
+        canEdit: false
       },
       {
         id: "sample-message-2",
         name: "현우",
         message: "함께 웃는 날이 더 많아질 거예요. 정말 축하합니다.",
-        isPrivate: false
+        isPrivate: false,
+        canEdit: false
       }
     ]
   };

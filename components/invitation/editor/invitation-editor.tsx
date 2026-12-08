@@ -21,7 +21,7 @@ import {
   type InvitationSectionId,
   type InvitationTemplateId
 } from "@/lib/invitation/types";
-import { GALLERY_MAX } from "@/lib/invitation/publish";
+import { GALLERY_MAX, type InvitationSaveIntent } from "@/lib/invitation/publish";
 import { createId } from "@/lib/video/editor-state";
 
 type PlaceSearchResult = {
@@ -119,7 +119,7 @@ export function InvitationEditor({
   const [placeSearchError, setPlaceSearchError] = useState<string>();
   const [galleryError, setGalleryError] = useState<string>();
   const [isSearchingPlaces, setIsSearchingPlaces] = useState(false);
-  const [submitIntent, setSubmitIntent] = useState<"draft" | "publish">("draft");
+  const [submitIntent, setSubmitIntent] = useState<InvitationSaveIntent>("save");
   const [draggingSectionId, setDraggingSectionId] = useState<InvitationSectionId | null>(null);
   const [history, setHistory] = useState<InvitationEditorSnapshot[]>([]);
   const [future, setFuture] = useState<InvitationEditorSnapshot[]>([]);
@@ -1378,7 +1378,11 @@ export function InvitationEditor({
           {pending ? (
             <div className="mb-3 rounded-md border border-white/10 bg-white/8 px-3 py-3">
               <p className="text-xs font-medium text-white/78">
-                {submitIntent === "publish" ? "공개 페이지를 준비하고 있어요" : "초안을 저장하고 있어요"}
+                {submitIntent === "publish"
+                  ? "공개 페이지를 준비하고 있어요"
+                  : submitIntent === "unpublish"
+                    ? "공개를 중단하고 있어요"
+                    : "저장하고 있어요"}
               </p>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/12">
                 <div className="h-full w-1/3 animate-[soft-loading_1.15s_ease-in-out_infinite] rounded-full bg-[#d9b1a3]" />
@@ -1387,19 +1391,22 @@ export function InvitationEditor({
           ) : null}
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div className="text-sm leading-6 text-white/60">
-              {publicUrl ? `공개 링크: ${publicUrl}` : "아직 발행 전입니다. 저장 후 공개를 눌러 주세요."}
+              {publicUrl
+                ? `공개 중입니다. 저장하면 바로 반영됩니다. ${publicUrl}`
+                : "아직 공개 전입니다. 저장 후 공개를 눌러 주세요."}
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button
                 className="rounded-md border border-white/18 px-5 py-3 text-sm font-medium text-white transition hover:bg-white/8 disabled:opacity-60"
                 disabled={pending}
                 name="intent"
-                onClick={() => setSubmitIntent("draft")}
+                onClick={() => setSubmitIntent("save")}
                 type="submit"
-                value="draft"
+                value="save"
               >
-                {pending && submitIntent === "draft" ? "저장 중..." : "초안 저장"}
+                {pending && submitIntent === "save" ? "저장 중..." : publicUrl ? "저장" : "초안 저장"}
               </button>
+              {publicUrl ? null : (
               <button
                 className="rounded-md bg-white px-5 py-3 text-sm font-medium text-ink transition hover:bg-[#f4eee9] disabled:opacity-60"
                 disabled={pending || !requiredPreflightReady}
@@ -1410,6 +1417,25 @@ export function InvitationEditor({
               >
                 {pending && submitIntent === "publish" ? "공개 중..." : "저장 후 공개"}
               </button>
+              )}
+              {publicUrl ? (
+                <button
+                  className="rounded-md px-3 py-3 text-sm font-medium text-white/60 underline-offset-4 transition hover:text-white hover:underline disabled:opacity-60"
+                  disabled={pending}
+                  name="intent"
+                  onClick={(event) => {
+                    if (!window.confirm("공개를 중단하면 하객이 공개 링크로 청첩장을 볼 수 없습니다. 중단할까요?")) {
+                      event.preventDefault();
+                      return;
+                    }
+                    setSubmitIntent("unpublish");
+                  }}
+                  type="submit"
+                  value="unpublish"
+                >
+                  {pending && submitIntent === "unpublish" ? "중단 중..." : "공개 중단"}
+                </button>
+              ) : null}
             </div>
           </div>
         </section>

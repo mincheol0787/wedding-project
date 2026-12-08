@@ -3,7 +3,8 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { clientKey, sameGuestPhone } from "@/lib/invitation/guest";
+import { clientKey, guestbookPasswordError, sameGuestPhone } from "@/lib/invitation/guest";
+import { hashPassword, verifyPassword } from "@/server/auth/password";
 import { z } from "zod";
 
 const rsvpSchema = z.object({
@@ -21,7 +22,18 @@ const rsvpSchema = z.object({
 const guestbookSchema = z.object({
   name: z.string().trim().min(1, "이름을 입력해 주세요.").max(40),
   message: z.string().trim().min(1, "메시지를 입력해 주세요.").max(500),
+  password: z.string({ message: "비밀번호를 입력해 주세요." }).superRefine((value, ctx) => {
+    const error = guestbookPasswordError(value);
+    if (error) ctx.addIssue({ code: "custom", message: error });
+  }),
   isPrivate: z.string().optional()
+});
+
+const guestbookManageSchema = z.object({
+  entryId: z.string({ message: "방명록 글을 찾을 수 없습니다." }).min(1, "방명록 글을 찾을 수 없습니다."),
+  password: z.string({ message: "비밀번호를 입력해 주세요." }).min(1, "비밀번호를 입력해 주세요.").max(64),
+  intent: z.enum(["edit", "delete"], { message: "수정 또는 삭제를 선택해 주세요." }),
+  message: z.string().trim().max(500, "메시지는 500자까지 남길 수 있습니다.").optional()
 });
 
 export type PublicFormState = {
@@ -139,6 +151,7 @@ export async function submitGuestbookAction(
   const parsed = guestbookSchema.safeParse({
     name: formData.get("name"),
     message: formData.get("message"),
+    password: formData.get("password")?.toString() ?? "",
     isPrivate: formData.get("isPrivate")?.toString()
   });
 
@@ -153,6 +166,7 @@ export async function submitGuestbookAction(
       invitationProjectId: invitation.id,
       name: parsed.data.name,
       message: parsed.data.message,
+      passwordHash: await hashPassword(parsed.data.password),
       isPrivate: parsed.data.isPrivate === "on",
       ipAddress: await requestClientKey()
     }
@@ -161,6 +175,52 @@ export async function submitGuestbookAction(
   revalidatePath(`/i/${slug}`);
 
   return { message: "축하 메시지가 등록되었습니다." };
+}
+
+export async function manageGuestbookEntryAction(
+  slug: string,
+  _: PublicFormState,
+  formData: FormData
+): Promise<PublicFormState> {
+  const invitation = await findOpenInvitation(slug);
+
+  if (!invitation) {
+    return { error: "청첩장을 찾을 수 없습니다." };
+  }
+
+  const parsed = guestbookManageSchema.safeParse({
+    entryId: formData.get("entryId")?.toString(),
+    password: formData.get("password")?.toString() ?? "",
+    intent: formData.get("intent")?.toString(),
+    message: formData.get("message")?.toString()
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "입력값을 다시 확인해 주세요." };
+  }
+
+  if (parsed.data.intent === "edit" && !parsed.data.message) {
+    return { error: "메시지를 입력해 주세요." };
+  }
+
+  const entry = await prisma.guestbook.findFirst({
+    where: { id: parsed.data.entryId, invitationProjectId: invitation.id, deletedAt: null },
+    select: { id: true, passwordHash: true }
+  });
+
+  // shortcut: no per-entry lockout; bcrypt cost (12) slows guessing, add a Redis attempt counter if abuse shows up.
+  if (!entry?.passwordHash || !(await verifyPassword(parsed.data.password, entry.passwordHash))) {
+    return { error: "비밀번호가 맞지 않습니다." };
+  }
+
+  await prisma.guestbook.update({
+    where: { id: entry.id },
+    data: parsed.data.intent === "delete" ? { deletedAt: new Date() } : { message: parsed.data.message }
+  });
+
+  revalidatePath(`/i/${slug}`);
+
+  return { message: parsed.data.intent === "delete" ? "방명록 글을 삭제했습니다." : "방명록 글을 수정했습니다." };
 }
 
 async function findOpenInvitation(slug: string) {

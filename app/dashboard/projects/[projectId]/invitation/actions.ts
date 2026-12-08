@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { assertGallery, cleanBgmUrl } from "@/lib/invitation/publish";
+import { assertGallery, cleanBgmUrl, nextPublishState } from "@/lib/invitation/publish";
 import { parseKstDateTime } from "@/lib/time";
 import { invitationConfigSchema, invitationGalleryItemSchema } from "@/lib/invitation/types";
 import { updateInvitationProject } from "@/server/invitations/service";
@@ -30,7 +30,7 @@ const invitationFormSchema = z.object({
   mapLng: z.string().optional(),
   galleryJson: z.string().default("[]"),
   configJson: z.string().default("{}"),
-  intent: z.enum(["draft", "publish"])
+  intent: z.enum(["save", "publish", "unpublish"], { message: "저장 방식을 다시 선택해 주세요." })
 });
 
 export type InvitationSaveState = {
@@ -136,11 +136,13 @@ export async function saveInvitationAction(
     return bgm;
   }
 
+  const publishState = nextPublishState(project.invitationProject, parsed.data.intent);
   const eventDate = parsed.data.eventDate ? parseKstDateTime(parsed.data.eventDate) : null;
 
   await updateInvitationProject({
     invitationProjectId: project.invitationProject.id,
-    status: parsed.data.intent === "publish" ? "PUBLISHED" : "DRAFT",
+    status: publishState.status,
+    publishedAt: publishState.publishedAt,
     title: parsed.data.title,
     greeting: parsed.data.greeting,
     groomName: parsed.data.groomName,
@@ -172,9 +174,10 @@ export async function saveInvitationAction(
   revalidatePath(`/i/${project.invitationProject.publicSlug}`);
 
   return {
-    message:
-      parsed.data.intent === "publish"
-        ? "청첩장을 공개했습니다."
-        : "청첩장 초안을 저장했습니다."
+    message: {
+      publish: "청첩장을 공개했습니다.",
+      unpublish: "청첩장 공개를 중단했습니다. 공개 링크로 더 이상 볼 수 없습니다.",
+      save: publishState.status === "PUBLISHED" ? "저장했습니다. 공개 청첩장에 바로 반영됩니다." : "초안을 저장했습니다."
+    }[parsed.data.intent]
   };
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { toggleGuestbookVisibilityAction } from "@/app/dashboard/projects/[projectId]/invitation/guestbook-actions";
+import { deleteGuestbookEntryAction, toggleGuestbookVisibilityAction } from "@/app/dashboard/projects/[projectId]/invitation/guestbook-actions";
 
 type Attendance = "ATTENDING" | "NOT_ATTENDING" | "UNDECIDED";
 type GuestSide = "GROOM" | "BRIDE" | "BOTH" | "UNKNOWN";
@@ -136,6 +136,30 @@ export function InvitationResponseCenter({ data, projectId }: InvitationResponse
     });
   }
 
+  function deleteEntry(entryId: string) {
+    if (!window.confirm("이 방명록 메시지를 삭제할까요? 되돌릴 수 없습니다.")) {
+      return;
+    }
+
+    startTransition(async () => {
+      setActiveEntryId(entryId);
+      setError(undefined);
+      setMessage(undefined);
+
+      const formData = new FormData();
+      formData.set("entryId", entryId);
+      const result = await deleteGuestbookEntryAction(projectId, formData);
+
+      if (result.error) {
+        setError(result.error);
+      } else {
+        setMessage(result.message);
+      }
+
+      setActiveEntryId(undefined);
+    });
+  }
+
   return (
     <section className="mt-8 rounded-md border border-ink/10 bg-white p-5 shadow-[0_18px_60px_rgba(36,36,36,0.05)] lg:p-7">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
@@ -253,6 +277,14 @@ export function InvitationResponseCenter({ data, projectId }: InvitationResponse
                       : entry.isHidden
                         ? "다시 공개"
                         : "공개 화면에서 숨기기"}
+                  </button>
+                  <button
+                    className="mt-4 ml-2 rounded-md border border-rose/30 px-3 py-2 text-xs font-medium text-rose transition hover:bg-rose/5 disabled:opacity-45"
+                    disabled={pending && activeEntryId === entry.id}
+                    onClick={() => deleteEntry(entry.id)}
+                    type="button"
+                  >
+                    삭제
                   </button>
                 </article>
               ))

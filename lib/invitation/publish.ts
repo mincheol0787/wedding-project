@@ -32,3 +32,19 @@ export function cleanBgmUrl(value: string) {
 
   return { url };
 }
+
+export type InvitationSaveIntent = "save" | "publish" | "unpublish";
+type PublishState = { status: "DRAFT" | "PUBLISHED" | "UNPUBLISHED" | "ARCHIVED"; publishedAt: Date | null };
+
+// 저장은 공개 상태를 건드리지 않는다. 공개 중단은 별도 intent로만 일어난다.
+export function nextPublishState(current: PublishState, intent: InvitationSaveIntent, now = new Date()): PublishState {
+  if (intent === "publish") {
+    return { status: "PUBLISHED", publishedAt: current.publishedAt ?? now };
+  }
+
+  if (intent === "unpublish") {
+    return { status: current.status === "PUBLISHED" ? "UNPUBLISHED" : current.status, publishedAt: current.publishedAt };
+  }
+
+  return current;
+}
