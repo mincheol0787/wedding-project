@@ -5,6 +5,8 @@ import { SchedulePanel } from "@/components/project/schedule-panel";
 import { videoProductionFeature } from "@/lib/features";
 import { kstDaysUntil } from "@/lib/time";
 import { getWeddingProjectDetail } from "@/server/projects/service";
+import { prisma } from "@/lib/prisma";
+import { guaranteeEstimate, parseGuaranteeSettings, rsvpCounts } from "@/lib/invitation/guarantee";
 
 type ProjectDetailPageProps = {
   params: Promise<{
@@ -29,6 +31,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
 
   const { projectId } = await params;
   const project = await getWeddingProjectDetail(session.user.id, projectId);
+  const guarantee = project?.invitationProject ? await loadGuaranteeSummary(project.invitationProject.id) : null;
 
   if (!project) {
     notFound();
@@ -158,6 +161,22 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
               </div>
             </section>
 
+            {guarantee ? (
+              <Link
+                className="rounded-md border border-ink/10 bg-white p-5 text-ink shadow-sm transition hover:border-ink/25"
+                href={`/dashboard/projects/${project.id}/invitation/guarantee`}
+              >
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sage">보증인원</p>
+                <p className="mt-2 text-xl font-semibold">예상 {guarantee.expected}명</p>
+                <p className="mt-1 text-sm text-ink/65">
+                  {guarantee.deadlineDays === null
+                    ? "확정 마감일을 정해 보세요"
+                    : guarantee.deadlineDays >= 0
+                      ? `확정 마감 D-${guarantee.deadlineDays}`
+                      : "확정 마감일이 지났어요"}
+                </p>
+              </Link>
+            ) : null}
             {nextEvent && daysLeft !== null && daysLeft <= 7 ? (
               <section className="rounded-md border border-rose/20 bg-rose/5 p-5 text-ink shadow-sm">
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-rose">
@@ -212,3 +231,18 @@ function SummaryCard({
   );
 }
 
+
+async function loadGuaranteeSummary(invitationProjectId: string) {
+  const [record, rsvps] = await Promise.all([
+    prisma.invitationProject.findUnique({ where: { id: invitationProjectId }, select: { guaranteeSettings: true } }),
+    prisma.rSVP.findMany({
+      where: { invitationProjectId, deletedAt: null },
+      select: { attendance: true, guestCount: true, childCount: true }
+    })
+  ]);
+  const settings = parseGuaranteeSettings(record?.guaranteeSettings);
+  return {
+    expected: guaranteeEstimate(rsvpCounts(rsvps), settings).expected.people,
+    deadlineDays: settings.deadline ? kstDaysUntil(new Date(`${settings.deadline}T09:00:00+09:00`)) : null
+  };
+}
