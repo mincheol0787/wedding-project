@@ -9,6 +9,7 @@ import {
   updateProjectScheduleEvent,
   toggleProjectScheduleEvent
 } from "@/server/projects/service";
+import { parseKstDateTime } from "@/lib/time";
 import { z } from "zod";
 
 const createScheduleSchema = z.object({
@@ -227,12 +228,5 @@ export async function deleteProjectScheduleEventAction(
 }
 
 function buildScheduleStartDate(date: string, time: string | undefined, isAllDay: boolean) {
-  const iso = isAllDay || !time ? `${date}T09:00` : `${date}T${time}`;
-  const value = new Date(iso);
-
-  if (Number.isNaN(value.getTime())) {
-    return null;
-  }
-
-  return value;
+  return parseKstDateTime(isAllDay || !time ? `${date}T09:00` : `${date}T${time}`);
 }

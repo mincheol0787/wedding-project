@@ -2,6 +2,7 @@
 
 import { useActionState, useMemo, useOptimistic, useState } from "react";
 import { useFormStatus } from "react-dom";
+import { kstDateKey, kstDaysUntil, kstTimeValue, parseKstDateTime } from "@/lib/time";
 import {
   createProjectScheduleEventAction,
   deleteProjectScheduleEventAction,
@@ -153,21 +154,19 @@ export function SchedulePanel({ projectId, events }: SchedulePanelProps) {
   );
   const eventMap = useMemo(() => {
     return localEvents.reduce<Record<string, ScheduleEventItem[]>>((acc, event) => {
-      const key = formatDateKey(event.startsAt);
+      const key = kstDateKey(event.startsAt);
       acc[key] = [...(acc[key] ?? []), event];
       return acc;
     }, {});
   }, [localEvents]);
-  const todayKey = formatDateKey(new Date());
+  const todayKey = kstDateKey(new Date());
   const todayEvents = useMemo(
-    () => localEvents.filter((event) => formatDateKey(event.startsAt) === todayKey),
+    () => localEvents.filter((event) => kstDateKey(event.startsAt) === todayKey),
     [localEvents, todayKey]
   );
   const nextActiveEvent = useMemo(() => {
-    const today = startOfDay(new Date());
-
     return [...localEvents]
-      .filter((event) => !event.isCompleted && event.startsAt >= today)
+      .filter((event) => !event.isCompleted && kstDaysUntil(event.startsAt) >= 0)
       .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())[0];
   }, [localEvents]);
 
@@ -245,7 +244,7 @@ export function SchedulePanel({ projectId, events }: SchedulePanelProps) {
           {calendarDays.map((day) => {
             const key = formatDateKey(day.date);
             const dayEvents = eventMap[key] ?? [];
-            const isToday = formatDateKey(day.date) === formatDateKey(new Date());
+            const isToday = key === todayKey;
             const hasOnlyCompletedEvents =
               dayEvents.length > 0 && dayEvents.every((event) => event.isCompleted);
 
@@ -533,7 +532,7 @@ function EditSchedulePanel({
         key={event.id}
         onSubmit={(submitEvent) => {
           const formData = new FormData(submitEvent.currentTarget);
-          const date = formData.get("date")?.toString() ?? formatDateKey(event.startsAt);
+          const date = formData.get("date")?.toString() ?? kstDateKey(event.startsAt);
           const time = formData.get("time")?.toString();
           const nextIsAllDay = formData.get("isAllDay") === "true";
           const startsAt = buildScheduleStartDate(date, time, nextIsAllDay) ?? event.startsAt;
@@ -559,7 +558,7 @@ function EditSchedulePanel({
               </option>
             ))}
           </SelectField>
-          <Field defaultValue={formatDateKey(event.startsAt)} label="날짜" name="date" required type="date" />
+          <Field defaultValue={kstDateKey(event.startsAt)} label="날짜" name="date" required type="date" />
         </div>
         <label className="flex items-center gap-2 text-sm text-ink/70">
           <input
@@ -573,7 +572,7 @@ function EditSchedulePanel({
           시간 없이 날짜만 등록하기
         </label>
         {!editIsAllDay ? (
-          <Field defaultValue={formatInputTime(event.startsAt)} label="시간" name="time" type="time" />
+          <Field defaultValue={kstTimeValue(event.startsAt)} label="시간" name="time" type="time" />
         ) : null}
         <label className="grid gap-2 text-sm text-ink/70">
           <span>메모</span>
@@ -745,10 +744,6 @@ function addMonths(date: Date, diff: number) {
   return new Date(date.getFullYear(), date.getMonth() + diff, 1);
 }
 
-function startOfDay(date: Date) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
 function formatDateKey(date: Date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -758,24 +753,20 @@ function formatDateKey(date: Date) {
 
 function formatTime(date: Date) {
   return new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul",
     hour: "numeric",
     minute: "2-digit"
   }).format(date);
 }
 
-function formatInputTime(date: Date) {
-  const hours = String(date.getHours()).padStart(2, "0");
-  const minutes = String(date.getMinutes()).padStart(2, "0");
-  return `${hours}:${minutes}`;
-}
 
 function buildScheduleStartDate(date: string, time: string | undefined, isAllDay: boolean) {
-  const value = new Date(isAllDay || !time ? `${date}T09:00` : `${date}T${time}`);
-  return Number.isNaN(value.getTime()) ? null : value;
+  return parseKstDateTime(isAllDay || !time ? `${date}T09:00` : `${date}T${time}`);
 }
 
 function formatDateTimeLabel(date: Date, isAllDay: boolean) {
   const base = new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul",
     month: "long",
     day: "numeric",
     weekday: "short"
@@ -785,9 +776,7 @@ function formatDateTimeLabel(date: Date, isAllDay: boolean) {
 }
 
 function getDdayLabel(date: Date) {
-  const today = startOfDay(new Date());
-  const target = startOfDay(date);
-  const diffDays = Math.round((target.getTime() - today.getTime()) / 86_400_000);
+  const diffDays = kstDaysUntil(date);
 
   if (diffDays === 0) {
     return "오늘";

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { assertGallery, cleanBgmUrl } from "@/lib/invitation/publish";
+import { parseKstDateTime } from "@/lib/time";
 import { invitationConfigSchema, invitationGalleryItemSchema } from "@/lib/invitation/types";
 import { updateInvitationProject } from "@/server/invitations/service";
 import { z } from "zod";
@@ -135,7 +136,7 @@ export async function saveInvitationAction(
     return bgm;
   }
 
-  const eventDate = parsed.data.eventDate ? new Date(parsed.data.eventDate) : undefined;
+  const eventDate = parsed.data.eventDate ? parseKstDateTime(parsed.data.eventDate) : null;
 
   await updateInvitationProject({
     invitationProjectId: project.invitationProject.id,
@@ -150,7 +151,7 @@ export async function saveInvitationAction(
     brideMotherName: parsed.data.brideMotherName,
     contactPhoneGroom: parsed.data.contactPhoneGroom,
     contactPhoneBride: parsed.data.contactPhoneBride,
-    eventDate: eventDate && !Number.isNaN(eventDate.getTime()) ? eventDate : undefined,
+    eventDate: eventDate ?? undefined,
     venueName: parsed.data.venueName,
     venueAddress: parsed.data.venueAddress,
     venueDetail: parsed.data.venueDetail,

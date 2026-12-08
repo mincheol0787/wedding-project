@@ -62,6 +62,7 @@ export function ProjectCard({
 }: ProjectCardProps) {
   const formattedDate = weddingDate
     ? new Intl.DateTimeFormat("ko-KR", {
+        timeZone: "Asia/Seoul",
         dateStyle: "long",
         timeStyle: "short"
       }).format(weddingDate)
