@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { clientKey, guestbookPasswordError, sameGuestPhone } from "@/lib/invitation/guest";
 import { PROFANITY_ERROR, hasProfanity } from "@/lib/invitation/profanity";
 import { hashPassword, verifyPassword } from "@/server/auth/password";
+import { isUnlocked, rememberUnlock } from "@/server/invitations/lock";
 import { z } from "zod";
 
 const rsvpSchema = z.object({
@@ -16,6 +17,7 @@ const rsvpSchema = z.object({
   guestCount: z.coerce.number().int().min(0).max(20),
   childCount: z.coerce.number().int().min(0).max(20),
   mealOption: z.enum(["식사", "식사 안 함", "미정"]).optional(),
+  shuttle: z.enum(["yes", "no"]).optional(),
   message: z.string().trim().max(500).optional(),
   privacyConsent: z.literal("on")
 });
@@ -72,6 +74,7 @@ export async function submitRsvpAction(
     guestCount: formData.get("guestCount"),
     childCount: formData.get("childCount") || 0,
     mealOption: formData.get("mealOption")?.toString() || undefined,
+    shuttle: formData.get("shuttle")?.toString() || undefined,
     message: formData.get("message")?.toString() ?? "",
     privacyConsent: formData.get("privacyConsent")
   });
@@ -94,6 +97,7 @@ export async function submitRsvpAction(
     guestCount: parsed.data.guestCount,
     childCount: parsed.data.childCount,
     mealOption: parsed.data.mealOption,
+    shuttle: parsed.data.shuttle ? parsed.data.shuttle === "yes" : null,
     message: parsed.data.message || null,
     privacyConsent: true,
     ipAddress: await requestClientKey()
@@ -236,15 +240,42 @@ export async function manageGuestbookEntryAction(
   return { message: parsed.data.intent === "delete" ? "방명록 글을 삭제했습니다." : "방명록 글을 수정했습니다." };
 }
 
+export async function unlockInvitationAction(
+  slug: string,
+  _: PublicFormState,
+  formData: FormData
+): Promise<PublicFormState> {
+  const invitation = await findPublishedInvitation(slug);
+  if (!invitation?.accessPasswordHash) {
+    return { error: "청첩장을 찾을 수 없습니다." };
+  }
+
+  // shortcut: no attempt counter; bcrypt cost (12) slows guessing, add a Redis counter if abuse shows up.
+  const password = formData.get("password")?.toString() ?? "";
+  if (!password || !(await verifyPassword(password, invitation.accessPasswordHash))) {
+    return { error: "비밀번호가 맞지 않습니다." };
+  }
+
+  await rememberUnlock({ id: invitation.id, accessPasswordHash: invitation.accessPasswordHash });
+  revalidatePath(`/i/${slug}`);
+  return { message: "열었습니다." };
+}
+
 const openWhere = {
   status: "PUBLISHED" as const,
   deletedAt: null,
   weddingProject: { deletedAt: null }
 };
-const openSelect = { id: true, rsvpEnabled: true, guestbookEnabled: true };
+const openSelect = { id: true, rsvpEnabled: true, guestbookEnabled: true, accessPasswordHash: true };
+
+// 잠긴 청첩장은 이 기기에서 비밀번호로 연 뒤에만 응답·방명록을 받는다.
+async function findOpenInvitation(slug: string) {
+  const invitation = await findPublishedInvitation(slug);
+  return invitation && (await isUnlocked(invitation)) ? invitation : null;
+}
 
 // 기본 주소 또는 켜져 있는 추가 공유 링크. 추가 링크면 그 링크의 id와 측도 돌려준다.
-async function findOpenInvitation(slug: string) {
+async function findPublishedInvitation(slug: string) {
   const invitation = await prisma.invitationProject.findFirst({
     where: { publicSlug: slug, ...openWhere },
     select: openSelect

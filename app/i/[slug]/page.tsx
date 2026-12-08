@@ -9,6 +9,8 @@ import { shareCard } from "@/lib/invitation/share";
 import { isAfterWedding } from "@/lib/invitation/calendar";
 import { thanksConfig } from "@/lib/invitation/thanks";
 import { getPublishedInvitationBySlug } from "@/server/invitations/public-query";
+import { isUnlocked } from "@/server/invitations/lock";
+import { UnlockForm } from "@/components/invitation/public/public-forms";
 
 type InvitationPageProps = {
   params: Promise<{
@@ -28,6 +30,9 @@ export async function generateMetadata({ params }: InvitationPageProps): Promise
   const invitation = await getPublishedInvitationBySlug(slug);
   if (!invitation) {
     return { title: "청첩장을 찾을 수 없습니다", robots: { index: false, follow: false } };
+  }
+  if (invitation.accessPasswordHash) {
+    return invitationMetadata("비공개 청첩장", "비밀번호를 받은 분만 볼 수 있어요.", slug);
   }
 
   const eventDate = invitation.eventDate ?? invitation.weddingProject.weddingDate;
@@ -99,6 +104,18 @@ export default async function InvitationPage({ params }: InvitationPageProps) {
       permanentRedirect(`/i/${encodeURIComponent(alias.invitationProject.publicSlug)}`);
     }
     notFound();
+  }
+
+  if (!(await isUnlocked(invitation))) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-[#f7f2ed] px-4">
+        <section className="w-full max-w-sm rounded-md border border-black/5 bg-white p-6 text-center shadow-[0_20px_70px_rgba(36,36,36,0.08)]">
+          <h1 className="text-xl font-semibold text-ink">비공개 청첩장</h1>
+          <p className="mt-2 mb-5 text-sm leading-6 text-ink/60">신랑·신부에게 받은 비밀번호를 입력해 주세요.</p>
+          <UnlockForm slug={slug} />
+        </section>
+      </main>
+    );
   }
 
   const eventDate = invitation.eventDate ?? invitation.weddingProject.weddingDate;

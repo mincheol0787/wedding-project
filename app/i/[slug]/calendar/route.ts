@@ -1,5 +1,6 @@
 import { icsEvent } from "@/lib/invitation/links";
 import { getPublishedInvitationBySlug } from "@/server/invitations/public-query";
+import { isUnlocked } from "@/server/invitations/lock";
 
 export async function GET(
   _request: Request,
@@ -9,7 +10,7 @@ export async function GET(
   const invitation = await getPublishedInvitationBySlug(slug);
   const start = invitation?.eventDate ?? invitation?.weddingProject.weddingDate;
 
-  if (!invitation || !start) {
+  if (!invitation || !start || !(await isUnlocked(invitation))) {
     return new Response("일정이 없습니다.", { status: 404 });
   }
 

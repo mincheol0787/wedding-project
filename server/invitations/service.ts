@@ -1,3 +1,4 @@
+import { recentVisits } from "@/lib/invitation/visits";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/lib/prisma-client";
 import {
@@ -157,7 +158,7 @@ export async function getInvitationResponseDashboard(userId: string, projectId: 
     deletedAt: null
   };
 
-  const [attendanceGroups, sideGroups, guestbookCount, hiddenGuestbookCount, rsvps, guestbookEntries] =
+  const [attendanceGroups, sideGroups, guestbookCount, hiddenGuestbookCount, rsvps, guestbookEntries, visitRows] =
     await prisma.$transaction([
     prisma.rSVP.groupBy({
       by: ["attendance"],
@@ -209,6 +210,7 @@ export async function getInvitationResponseDashboard(userId: string, projectId: 
         guestCount: true,
         childCount: true,
         mealOption: true,
+        shuttle: true,
         message: true,
         createdAt: true,
         shareLink: { select: { label: true } }
@@ -230,7 +232,9 @@ export async function getInvitationResponseDashboard(userId: string, projectId: 
         isHidden: true,
         createdAt: true
       }
-    })
+    }),
+    // shortcut: 하루 한 줄이라 전체를 읽어 합친다. 기간이 몇 년치가 되면 aggregate로 바꾼다.
+    prisma.invitationVisit.findMany({ where: { invitationProjectId }, select: { day: true, count: true } })
   ]);
 
   const attendance = {
@@ -264,6 +268,10 @@ export async function getInvitationResponseDashboard(userId: string, projectId: 
       unknownGuestCount: side.unknown.guestCount + side.unknown.childCount,
       guestbookCount,
       hiddenGuestbookCount
+    },
+    visits: {
+      total: visitRows.reduce((sum, row) => sum + row.count, 0),
+      recent: recentVisits(visitRows)
     },
     rsvps: rsvps.map(({ shareLink, ...rsvp }) => ({
       ...rsvp,

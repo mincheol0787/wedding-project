@@ -5,6 +5,7 @@ import { BgmPlayer } from "@/components/invitation/public/bgm-player";
 import { CopyAccountButton } from "@/components/invitation/public/copy-account-button";
 import { Countdown } from "@/components/invitation/public/countdown";
 import { RsvpPopup } from "@/components/invitation/public/rsvp-popup";
+import { VisitBeacon } from "@/components/invitation/public/visit-beacon";
 import { InvitationShare } from "@/components/invitation/public/invitation-share";
 import { GuestbookEntryManager, GuestbookForm, RsvpForm } from "@/components/invitation/public/public-forms";
 import { InvitationGallery } from "@/components/invitation/shared/invitation-gallery";
@@ -110,6 +111,7 @@ export function InvitationView({ invitation }: InvitationViewProps) {
           ))}
           <InvitationEnding invitation={invitation} />
         </div>
+        {invitation.mode === "published" && invitation.slug ? <VisitBeacon slug={invitation.slug} /> : null}
         {invitation.mode === "published" && invitation.slug && invitation.config.rsvpPopup && sections.includes("rsvp") ? (
           <RsvpPopup slug={invitation.slug} />
         ) : null}
@@ -520,7 +522,7 @@ function SectionRenderer({
       return invitation.rsvpEnabled ? (
         <SectionShell description={copy.rsvpDescription} title={copy.rsvpTitle}>
           {invitation.slug && invitation.mode === "published" ? (
-            <RsvpForm lockedSide={invitation.lockedSide} slug={invitation.slug} />
+            <RsvpForm askShuttle={invitation.config.rsvpShuttle} lockedSide={invitation.lockedSide} slug={invitation.slug} />
           ) : (
             <DisabledMessage
               text={
