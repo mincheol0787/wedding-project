@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
+import { parseKstDateTime } from "@/lib/time";
 import { createWeddingProject } from "@/server/projects/service";
 import { z } from "zod";
 
@@ -40,14 +41,14 @@ export async function createProjectAction(
     };
   }
 
-  const weddingDate = parsed.data.weddingDate ? new Date(parsed.data.weddingDate) : undefined;
+  const weddingDate = parsed.data.weddingDate ? parseKstDateTime(parsed.data.weddingDate) : null;
 
   await createWeddingProject({
     ownerId: session.user.id,
     title: parsed.data.title,
     groomName: parsed.data.groomName,
     brideName: parsed.data.brideName,
-    weddingDate: weddingDate && !Number.isNaN(weddingDate.getTime()) ? weddingDate : undefined
+    weddingDate: weddingDate ?? undefined
   });
 
   revalidatePath("/dashboard");

@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { InvitationEditor } from "@/components/invitation/editor/invitation-editor";
 import { InvitationResponseCenter } from "@/components/invitation/editor/invitation-response-center";
 import { env } from "@/lib/env";
+import { toKstDateTimeLocal } from "@/lib/time";
 import {
   getInvitationEditorProject,
   getInvitationResponseDashboard
@@ -71,7 +72,7 @@ export default async function InvitationEditorPage({ params }: InvitationEditorP
             brideMotherName: invitation.brideMotherName ?? "",
             contactPhoneGroom: invitation.contactPhoneGroom ?? "",
             contactPhoneBride: invitation.contactPhoneBride ?? "",
-            eventDate: toDateTimeLocal(invitation.eventDate ?? project.weddingDate),
+            eventDate: toKstDateTimeLocal(invitation.eventDate ?? project.weddingDate),
             venueName: invitation.venueName ?? project.venueName ?? "",
             venueAddress: invitation.venueAddress ?? project.venueAddress ?? "",
             venueDetail: invitation.venueDetail ?? "",
@@ -95,12 +96,4 @@ export default async function InvitationEditorPage({ params }: InvitationEditorP
   );
 }
 
-function toDateTimeLocal(date: Date | null) {
-  if (!date) {
-    return "";
-  }
 
-  const offset = date.getTimezoneOffset() * 60 * 1000;
-  const local = new Date(date.getTime() - offset);
-  return local.toISOString().slice(0, 16);
-}

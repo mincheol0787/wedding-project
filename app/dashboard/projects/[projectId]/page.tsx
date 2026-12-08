@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { SchedulePanel } from "@/components/project/schedule-panel";
 import { videoProductionFeature } from "@/lib/features";
+import { kstDaysUntil } from "@/lib/time";
 import { getWeddingProjectDetail } from "@/server/projects/service";
 
 type ProjectDetailPageProps = {
@@ -34,7 +35,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
   }
 
   const nextEvent = project.scheduleEvents.find((event) => !event.isCompleted) ?? null;
-  const daysLeft = nextEvent ? getDaysDiff(nextEvent.startsAt) : null;
+  const daysLeft = nextEvent ? kstDaysUntil(nextEvent.startsAt) : null;
   const latestVideoProduction = videoProductionFeature.enabled ? project.renderJobs[0] ?? null : null;
 
   return (
@@ -60,6 +61,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
               value={
                 project.weddingDate
                   ? new Intl.DateTimeFormat("ko-KR", {
+                      timeZone: "Asia/Seoul",
                       dateStyle: "long",
                       timeStyle: "short"
                     }).format(project.weddingDate)
@@ -210,12 +212,3 @@ function SummaryCard({
   );
 }
 
-function getDaysDiff(date: Date) {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  const target = new Date(date);
-  target.setHours(0, 0, 0, 0);
-
-  return Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-}

@@ -271,6 +271,7 @@ function EmptyText({ text }: { text: string }) {
 
 function formatDate(date: Date) {
   return new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul",
     dateStyle: "medium",
     timeStyle: "short"
   }).format(date);

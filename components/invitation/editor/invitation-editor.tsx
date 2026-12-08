@@ -1643,6 +1643,7 @@ function getFontPresetClass(fontPreset: InvitationConfig["design"]["fontPreset"]
 
 function formatSavedTime(date: Date) {
   return new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul",
     hour: "numeric",
     minute: "2-digit"
   }).format(date);

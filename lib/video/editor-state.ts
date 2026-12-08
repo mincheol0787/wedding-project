@@ -531,6 +531,7 @@ function formatWeddingDate(value?: string) {
   }
 
   return new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul",
     year: "numeric",
     month: "long",
     day: "numeric"

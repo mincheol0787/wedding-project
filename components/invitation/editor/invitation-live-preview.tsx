@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { ReactNode, useState } from "react";
+import { parseKstDateTime } from "@/lib/time";
 import { KakaoMapEmbed } from "@/components/invitation/shared/kakao-map";
 import {
   invitationTemplates,
@@ -342,12 +343,13 @@ function formatPreviewDate(value: string) {
     return "예식 일시를 입력해 주세요.";
   }
 
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
+  const date = parseKstDateTime(value);
+  if (!date) {
     return value;
   }
 
   return new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul",
     dateStyle: "medium",
     timeStyle: "short"
   }).format(date);
