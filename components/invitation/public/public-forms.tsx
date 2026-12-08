@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import {
+  manageGuestbookEntryAction,
   submitGuestbookAction,
   submitRsvpAction,
   type PublicFormState
@@ -96,6 +97,15 @@ export function GuestbookForm({ slug }: { slug: string }) {
         placeholder="축하 메시지를 남겨 주세요"
         required
       />
+      <input
+        autoComplete="new-password"
+        className="rounded-md border border-ink/15 px-3 py-3"
+        minLength={4}
+        name="password"
+        placeholder="비밀번호 (4자 이상, 수정·삭제할 때 필요)"
+        required
+        type="password"
+      />
       <label className="flex items-center gap-2 text-xs text-ink/60">
         <input name="isPrivate" type="checkbox" />
         비공개 메시지로 남기기
@@ -109,6 +119,80 @@ export function GuestbookForm({ slug }: { slug: string }) {
       >
         {pending ? "남기는 중..." : "방명록 작성"}
       </button>
+    </form>
+  );
+}
+
+export function GuestbookEntryManager({
+  entryId,
+  isPrivate,
+  message,
+  slug
+}: {
+  entryId: string;
+  isPrivate: boolean;
+  message: string;
+  slug: string;
+}) {
+  const [open, setOpen] = useState(false);
+  // 제출 후 폼이 초기화돼도 비밀번호가 틀렸을 때 고친 글이 사라지지 않게 상태로 둔다.
+  const [draft, setDraft] = useState(message);
+  const [state, formAction, pending] = useActionState(manageGuestbookEntryAction.bind(null, slug), initialState);
+
+  if (!open) {
+    return (
+      <button className="mt-2 text-xs text-ink/45 underline-offset-4 hover:underline" onClick={() => setOpen(true)} type="button">
+        수정·삭제
+      </button>
+    );
+  }
+
+  return (
+    <form action={formAction} className="mt-3 grid gap-2">
+      <input name="entryId" type="hidden" value={entryId} />
+      <textarea
+        className="min-h-20 rounded-md border border-ink/15 bg-white px-3 py-2 text-sm"
+        name="message"
+        onChange={(event) => setDraft(event.target.value)}
+        placeholder={isPrivate ? "수정할 비공개 메시지를 입력해 주세요" : "수정할 메시지"}
+        value={draft}
+      />
+      <input
+        autoComplete="current-password"
+        className="rounded-md border border-ink/15 bg-white px-3 py-2 text-sm"
+        name="password"
+        placeholder="작성할 때 입력한 비밀번호"
+        required
+        type="password"
+      />
+      {state.error ? <p className="text-sm text-rose">{state.error}</p> : null}
+      {state.message ? <p className="text-sm text-sage">{state.message}</p> : null}
+      <div className="flex gap-2">
+        <button
+          className="rounded-md bg-sage px-3 py-2 text-xs font-medium text-white disabled:opacity-60"
+          disabled={pending}
+          name="intent"
+          type="submit"
+          value="edit"
+        >
+          수정
+        </button>
+        <button
+          className="rounded-md border border-rose/40 px-3 py-2 text-xs font-medium text-rose disabled:opacity-60"
+          disabled={pending}
+          name="intent"
+          onClick={(event) => {
+            if (!window.confirm("이 방명록 글을 삭제할까요?")) event.preventDefault();
+          }}
+          type="submit"
+          value="delete"
+        >
+          삭제
+        </button>
+        <button className="px-2 py-2 text-xs text-ink/50" onClick={() => setOpen(false)} type="button">
+          닫기
+        </button>
+      </div>
     </form>
   );
 }

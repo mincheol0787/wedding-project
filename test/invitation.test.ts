@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sameGuestPhone } from "../lib/invitation/guest";
+import { guestbookPasswordError, sameGuestPhone } from "../lib/invitation/guest";
 import { calendarStamp, directionLinks, googleCalendarUrl } from "../lib/invitation/links";
-import { assertGallery, cleanBgmUrl } from "../lib/invitation/publish";
+import { assertGallery, cleanBgmUrl, nextPublishState } from "../lib/invitation/publish";
+import { createScheduleSchema } from "../lib/project/schedule";
+import { hashPassword, verifyPassword } from "../server/auth/password";
 
 test("gallery accepts a small jpeg and rejects a huge payload", () => {
   assert.equal(assertGallery([{ src: "data:image/jpeg;base64,aaaa" }]).ok, true);
@@ -34,4 +36,52 @@ test("direction and calendar links keep the venue coordinates", () => {
   const start = new Date("2026-10-24T05:00:00.000Z");
   assert.equal(calendarStamp(start), "20261024T050000Z");
   assert.match(googleCalendarUrl({ title: "결혼식", start }), /20261024T050000Z/);
+});
+
+test("saving a published invitation keeps it public and keeps the first publish date", () => {
+  const firstPublished = new Date("2027-01-01T00:00:00.000Z");
+  const published = { status: "PUBLISHED" as const, publishedAt: firstPublished };
+  assert.deepEqual(nextPublishState(published, "save"), published);
+  assert.deepEqual(nextPublishState(published, "publish"), published);
+  assert.deepEqual(nextPublishState(published, "unpublish"), { status: "UNPUBLISHED", publishedAt: firstPublished });
+
+  const now = new Date("2027-02-01T00:00:00.000Z");
+  assert.deepEqual(nextPublishState({ status: "DRAFT", publishedAt: null }, "save", now), { status: "DRAFT", publishedAt: null });
+  assert.deepEqual(nextPublishState({ status: "DRAFT", publishedAt: null }, "publish", now), { status: "PUBLISHED", publishedAt: now });
+  assert.deepEqual(nextPublishState({ status: "UNPUBLISHED", publishedAt: firstPublished }, "publish", now), {
+    status: "PUBLISHED",
+    publishedAt: firstPublished
+  });
+});
+
+test("a schedule with only a title and date is accepted as an all-day event", () => {
+  // FormData.get returns null for fields the form did not render (time when all-day is checked).
+  const parsed = createScheduleSchema.safeParse({
+    title: "드레스 투어",
+    description: null,
+    category: "TODO",
+    date: "2027-03-02",
+    time: null,
+    isAllDay: true
+  });
+  assert.equal(parsed.success, true);
+  assert.equal(parsed.data?.time, undefined);
+  assert.equal(parsed.data?.description, undefined);
+});
+
+test("schedule errors are in Korean", () => {
+  const parsed = createScheduleSchema.safeParse({ title: null, description: null, category: null, date: null, time: null, isAllDay: true });
+  assert.equal(parsed.success, false);
+  for (const issue of parsed.error?.issues ?? []) {
+    assert.match(issue.message, /[가-힣]/);
+  }
+});
+
+test("guestbook password needs 4+ characters and is stored as a hash", async () => {
+  assert.ok(guestbookPasswordError("123"));
+  assert.equal(guestbookPasswordError("1234"), null);
+  const hash = await hashPassword("1234");
+  assert.notEqual(hash, "1234");
+  assert.equal(await verifyPassword("1234", hash), true);
+  assert.equal(await verifyPassword("4321", hash), false);
 });

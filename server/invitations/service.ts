@@ -49,7 +49,8 @@ export async function getInvitationEditorProject(userId: string, projectId: stri
 
 type UpdateInvitationInput = {
   invitationProjectId: string;
-  status: "DRAFT" | "PUBLISHED";
+  status: "DRAFT" | "PUBLISHED" | "UNPUBLISHED" | "ARCHIVED";
+  publishedAt: Date | null;
   title: string;
   greeting?: string;
   groomName: string;
@@ -81,7 +82,7 @@ export async function updateInvitationProject(input: UpdateInvitationInput) {
     },
     data: {
       status: input.status,
-      publishedAt: input.status === "PUBLISHED" ? new Date() : null,
+      publishedAt: input.publishedAt,
       title: input.title,
       greeting: input.greeting,
       groomFatherName: input.groomFatherName,

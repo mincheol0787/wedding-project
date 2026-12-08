@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { CopyAccountButton } from "@/components/invitation/public/copy-account-button";
 import { InvitationShare } from "@/components/invitation/public/invitation-share";
-import { GuestbookForm, RsvpForm } from "@/components/invitation/public/public-forms";
+import { GuestbookEntryManager, GuestbookForm, RsvpForm } from "@/components/invitation/public/public-forms";
 import { InvitationGallery } from "@/components/invitation/shared/invitation-gallery";
 import { KakaoMapEmbed } from "@/components/invitation/shared/kakao-map";
 import { directionLinks, googleCalendarUrl } from "@/lib/invitation/links";
@@ -42,6 +42,7 @@ export type InvitationViewData = {
     name: string;
     message: string;
     isPrivate: boolean;
+    canEdit: boolean;
   }>;
 };
 
@@ -502,6 +503,9 @@ function SectionRenderer({
                   <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-ink/65">
                     {entry.isPrivate ? "비공개 메시지입니다." : entry.message}
                   </p>
+                  {entry.canEdit && invitation.slug && invitation.mode === "published" ? (
+                    <GuestbookEntryManager entryId={entry.id} isPrivate={entry.isPrivate} message={entry.message} slug={invitation.slug} />
+                  ) : null}
                 </article>
               ))}
             </div>
