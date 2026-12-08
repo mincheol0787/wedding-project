@@ -176,6 +176,7 @@ export function RenderJobList({ jobs, projectId, statusError, onJobsChanged }: R
 
 function formatJobDate(value: string) {
   return new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul",
     dateStyle: "medium",
     timeStyle: "short"
   }).format(new Date(value));

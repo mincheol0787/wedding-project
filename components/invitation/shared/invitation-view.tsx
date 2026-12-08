@@ -54,6 +54,7 @@ export function InvitationView({ invitation }: InvitationViewProps) {
   const fontClass = getFontClass(invitation.config.design.fontPreset);
   const eventDate = invitation.eventDate
     ? new Intl.DateTimeFormat("ko-KR", {
+        timeZone: "Asia/Seoul",
         dateStyle: "full",
         timeStyle: "short"
       }).format(invitation.eventDate)
