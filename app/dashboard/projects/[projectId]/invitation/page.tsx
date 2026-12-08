@@ -63,6 +63,7 @@ export default async function InvitationEditorPage({ params }: InvitationEditorP
         <InvitationEditor
           defaults={{
             status: invitation.status,
+            publicSlug: invitation.publicSlug,
             title: invitation.title,
             groomName: project.groomName,
             brideName: project.brideName,

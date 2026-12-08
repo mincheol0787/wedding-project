@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { createSlug } from "@/lib/slug";
+import { createPublicSlug, createSlug } from "@/lib/slug";
 
 type CreateWeddingProjectInput = {
   ownerId: string;
@@ -60,7 +60,7 @@ export async function createWeddingProject(input: CreateWeddingProjectInput) {
       invitationProject: {
         create: {
           title: `${input.title} 모바일 청첩장`,
-          publicSlug: slug
+          publicSlug: createPublicSlug()
         }
       }
     }

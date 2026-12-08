@@ -41,6 +41,7 @@ type InvitationEditorProps = {
   publicUrl: string | null;
   defaults: {
     status: "DRAFT" | "PUBLISHED" | "UNPUBLISHED" | "ARCHIVED";
+    publicSlug: string;
     title: string;
     groomName: string;
     brideName: string;
@@ -85,6 +86,7 @@ export function InvitationEditor({
   defaults
 }: InvitationEditorProps) {
   const [form, setForm] = useState({
+    publicSlug: defaults.publicSlug,
     title: defaults.title,
     groomName: defaults.groomName,
     brideName: defaults.brideName,
@@ -213,7 +215,9 @@ export function InvitationEditor({
 
   // 공개 전 청첩장만 자동저장한다. 공개 중에는 고치는 도중의 글이 하객에게 바로 보이면 안 된다.
   useEffect(() => {
-    if (!isDirty || pending || !canAutoSave) {
+    // 같은 내용으로 이미 실패했다면 고칠 때까지 다시 보내지 않는다.
+    const failedSameContent = Boolean(state.error) && serializedSnapshot === submittedSnapshotRef.current;
+    if (!isDirty || pending || !canAutoSave || failedSameContent) {
       return;
     }
 
@@ -226,7 +230,7 @@ export function InvitationEditor({
     }, 3000);
 
     return () => window.clearTimeout(timer);
-  }, [canAutoSave, isDirty, pending, serializedSnapshot]);
+  }, [canAutoSave, isDirty, pending, serializedSnapshot, state.error]);
 
   useEffect(() => {
     if (!isDirty) {
@@ -622,6 +626,7 @@ export function InvitationEditor({
       <input name="galleryJson" type="hidden" value={galleryJson} />
       <input name="configJson" type="hidden" value={configJson} />
       <input name="title" type="hidden" value={form.title} />
+      <input name="publicSlug" type="hidden" value={form.publicSlug} />
       <input name="groomName" type="hidden" value={form.groomName} />
       <input name="brideName" type="hidden" value={form.brideName} />
       <input name="groomFatherName" type="hidden" value={form.groomFatherName} />
@@ -972,6 +977,20 @@ export function InvitationEditor({
               비워 두면 이름, 예식 일시·장소, 대표 사진으로 자동으로 만들어집니다. 링크를 직접 붙여 넣어도 같은 카드가 보입니다.
             </p>
           </div>
+          <label className="grid gap-2 text-sm font-medium text-ink">
+            공개 주소
+            <div className="flex min-w-0 items-center rounded-md border border-ink/12 bg-[#fbfcfb] text-sm">
+              <span className="shrink-0 pl-4 text-ink/45">/i/</span>
+              <input
+                autoCapitalize="none"
+                className="min-w-0 flex-1 bg-transparent px-1 py-3 outline-none"
+                onChange={(event) => setForm((current) => ({ ...current, publicSlug: event.target.value.toLowerCase() }))}
+                spellCheck={false}
+                value={form.publicSlug}
+              />
+            </div>
+            <span className="text-xs font-normal text-ink/50">영문 소문자·숫자·하이픈 3~40자. 바꿔도 예전 주소로 들어오면 새 주소로 연결됩니다.</span>
+          </label>
           <Input
             label="공유 제목"
             value={config.share.title}
