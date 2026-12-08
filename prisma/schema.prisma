@@ -331,6 +331,7 @@ model InvitationProject {
   rsvps               RSVP[]
   guestbookEntries    Guestbook[]
   slugAliases         InvitationSlugAlias[]
+  shareLinks          InvitationShareLink[]
 
   createdAt           DateTime          @default(now())
   updatedAt           DateTime          @updatedAt
@@ -469,8 +470,10 @@ model RSVP {
   message               String?          @db.Text
   privacyConsent        Boolean          @default(false)
   ipAddress             String?
+  shareLinkId           String?
 
   invitationProject     InvitationProject @relation(fields: [invitationProjectId], references: [id], onDelete: Cascade)
+  shareLink             InvitationShareLink? @relation(fields: [shareLinkId], references: [id], onDelete: SetNull)
 
   createdAt             DateTime          @default(now())
   updatedAt             DateTime          @updatedAt
@@ -534,4 +537,23 @@ model SupportInquiry {
   @@index([userId])
   @@index([status, createdAt])
   @@index([deletedAt])
+}
+
+// 같은 청첩장을 신랑측·신부측·혼주용 등 여러 주소로 나눠 보낸다. 응답은 한 청첩장에 모인다.
+model InvitationShareLink {
+  id                  String            @id @default(cuid())
+  invitationProjectId String
+  slug                String            @unique
+  label               String
+  side                GuestSide         @default(UNKNOWN)
+  enabled             Boolean           @default(true)
+  overrides           Json?
+
+  invitationProject   InvitationProject @relation(fields: [invitationProjectId], references: [id], onDelete: Cascade)
+  rsvps               RSVP[]
+
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  @@index([invitationProjectId])
 }

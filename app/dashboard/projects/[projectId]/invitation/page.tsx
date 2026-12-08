@@ -3,6 +3,9 @@ import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { InvitationEditor } from "@/components/invitation/editor/invitation-editor";
 import { InvitationResponseCenter } from "@/components/invitation/editor/invitation-response-center";
+import { ShareLinksPanel } from "@/components/invitation/editor/share-links-panel";
+import { parseShareLinkOverrides } from "@/lib/invitation/share-links";
+import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
 import { toKstDateTimeLocal } from "@/lib/time";
 import {
@@ -34,6 +37,11 @@ export default async function InvitationEditorPage({ params }: InvitationEditorP
   const responseDashboard = await getInvitationResponseDashboard(session.user.id, projectId);
   const publicUrl = invitation.status === "PUBLISHED" ? `${env.APP_PUBLIC_URL}/i/${invitation.publicSlug}` : null;
   const previewUrl = `/dashboard/projects/${project.id}/invitation/preview`;
+  const shareLinks = await prisma.invitationShareLink.findMany({
+    where: { invitationProjectId: invitation.id },
+    orderBy: { createdAt: "asc" },
+    include: { _count: { select: { rsvps: { where: { deletedAt: null } } } } }
+  });
 
   return (
     <main className="min-h-screen bg-[#f5f7f4] px-4 pb-28 pt-8 sm:px-6 lg:pb-36 lg:pt-10">
@@ -87,6 +95,25 @@ export default async function InvitationEditorPage({ params }: InvitationEditorP
           previewUrl={previewUrl}
           projectId={project.id}
           publicUrl={publicUrl}
+        />
+
+        <ShareLinksPanel
+          baseUrl={env.APP_PUBLIC_URL ?? ""}
+          isPublished={invitation.status === "PUBLISHED"}
+          links={shareLinks.map((link) => ({
+            id: link.id,
+            label: link.label,
+            side: link.side,
+            slug: link.slug,
+            enabled: link.enabled,
+            overrides: parseShareLinkOverrides(link.overrides),
+            rsvpCount: link._count.rsvps
+          }))}
+          photos={invitation.parsedGallery.map((photo, index) => ({
+            id: photo.id,
+            label: `${index + 1}번 사진${photo.alt ? ` · ${photo.alt}` : ""}`
+          }))}
+          projectId={project.id}
         />
 
         {responseDashboard ? (

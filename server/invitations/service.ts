@@ -210,7 +210,8 @@ export async function getInvitationResponseDashboard(userId: string, projectId: 
         childCount: true,
         mealOption: true,
         message: true,
-        createdAt: true
+        createdAt: true,
+        shareLink: { select: { label: true } }
       }
     }),
     prisma.guestbook.findMany({
@@ -264,8 +265,9 @@ export async function getInvitationResponseDashboard(userId: string, projectId: 
       guestbookCount,
       hiddenGuestbookCount
     },
-    rsvps: rsvps.map((rsvp) => ({
+    rsvps: rsvps.map(({ shareLink, ...rsvp }) => ({
       ...rsvp,
+      linkLabel: shareLink?.label ?? null,
       createdAt: rsvp.createdAt.toISOString()
     })),
     guestbookEntries: guestbookEntries.map((entry) => ({

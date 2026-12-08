@@ -9,6 +9,7 @@ import { shareCard } from "../lib/invitation/share";
 import { dDayLabel, weddingCalendarMonth } from "../lib/invitation/calendar";
 import { createDefaultInvitationConfig, normalizeSectionOrder } from "../lib/invitation/types";
 import { hashPassword, verifyPassword } from "../server/auth/password";
+import { applyShareLink, parseShareLinkOverrides } from "../lib/invitation/share-links";
 
 test("gallery accepts a small jpeg and rejects a huge payload", () => {
   assert.equal(assertGallery([{ src: "data:image/jpeg;base64,aaaa" }]).ok, true);
@@ -170,4 +171,31 @@ test("public addresses are short ascii and validated", () => {
   assert.ok(publicSlugError("ab"));
   assert.ok(publicSlugError("-abc"));
   assert.ok(publicSlugError("sample"));
+});
+
+test("share link overrides only what it sets and keeps the rest", () => {
+  const parsedConfig = createDefaultInvitationConfig("soft-rose");
+  parsedConfig.share.title = "기본 제목";
+  parsedConfig.bankAccounts = [
+    { id: "1", label: "신랑측", bankName: "국민", accountNumber: "1", holderName: "가" },
+    { id: "2", label: "신부 아버지", bankName: "신한", accountNumber: "2", holderName: "나" }
+  ];
+  const base = { greeting: "기본 인사", parsedConfig };
+
+  const empty = applyShareLink(base, { side: "BRIDE", overrides: parseShareLinkOverrides({}) });
+  assert.equal(empty.greeting, "기본 인사");
+  assert.equal(empty.parsedConfig.share.title, "기본 제목");
+  assert.equal(empty.parsedConfig.bankAccounts.length, 2);
+
+  const bride = applyShareLink(base, {
+    side: "BRIDE",
+    overrides: parseShareLinkOverrides({ greeting: "혼주 인사", accounts: "side", coverImageId: "p3", shareTitle: "신부측 초대" })
+  });
+  assert.equal(bride.greeting, "혼주 인사");
+  assert.deepEqual(bride.parsedConfig.bankAccounts.map((a) => a.id), ["2"]);
+  assert.equal(bride.parsedConfig.galleryOptions.mainImageId, "p3");
+  assert.equal(bride.parsedConfig.share.imageId, "p3");
+  assert.equal(bride.parsedConfig.share.title, "신부측 초대");
+  assert.equal(parsedConfig.share.title, "기본 제목", "base config is not mutated");
+  assert.equal(parseShareLinkOverrides({ nameOrder: "bad" }).nameOrder, "groomFirst");
 });

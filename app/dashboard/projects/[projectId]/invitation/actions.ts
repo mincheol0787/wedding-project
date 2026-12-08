@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { publicSlugError } from "@/lib/slug";
+import { isPublicSlugTaken } from "@/server/invitations/slug-taken";
 import { assertGallery, cleanBgmUrl, nextPublishState, removedUploadUrls } from "@/lib/invitation/publish";
 import { parseKstDateTime } from "@/lib/time";
 import { invitationConfigSchema, invitationGalleryItemSchema, parseInvitationGallery } from "@/lib/invitation/types";
@@ -149,13 +150,7 @@ export async function saveInvitationAction(
       return { error: slugError };
     }
 
-    const taken =
-      (await prisma.invitationProject.findUnique({ where: { publicSlug }, select: { id: true } })) ??
-      (await prisma.invitationSlugAlias.findFirst({
-        where: { slug: publicSlug, invitationProjectId: { not: project.invitationProject.id } },
-        select: { slug: true }
-      }));
-    if (taken) {
+    if (await isPublicSlugTaken(publicSlug, project.invitationProject.id)) {
       return { error: "이미 사용 중인 주소입니다. 다른 주소를 입력해 주세요." };
     }
 

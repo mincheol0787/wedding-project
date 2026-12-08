@@ -10,7 +10,7 @@ import {
 
 const initialState: PublicFormState = {};
 
-export function RsvpForm({ slug }: { slug: string }) {
+export function RsvpForm({ slug, lockedSide }: { slug: string; lockedSide?: "GROOM" | "BRIDE" | "BOTH" }) {
   const [state, formAction, pending] = useActionState(
     submitRsvpAction.bind(null, slug),
     initialState
@@ -20,13 +20,17 @@ export function RsvpForm({ slug }: { slug: string }) {
     <form action={formAction} className="grid gap-3">
       <input className="rounded-md border border-ink/15 px-3 py-3" name="name" placeholder="이름" required />
       <input className="rounded-md border border-ink/15 px-3 py-3" name="phone" placeholder="연락처" />
-      <div className="grid grid-cols-2 gap-2">
-        <select className="rounded-md border border-ink/15 px-3 py-3" defaultValue="UNKNOWN" name="side">
-          <option value="GROOM">신랑측</option>
-          <option value="BRIDE">신부측</option>
-          <option value="BOTH">양측 모두</option>
-          <option value="UNKNOWN">선택 안 함</option>
-        </select>
+      <div className={lockedSide ? "grid gap-2" : "grid grid-cols-2 gap-2"}>
+        {lockedSide ? (
+          <input name="side" type="hidden" value={lockedSide} />
+        ) : (
+          <select className="rounded-md border border-ink/15 px-3 py-3" defaultValue="UNKNOWN" name="side">
+            <option value="GROOM">신랑측</option>
+            <option value="BRIDE">신부측</option>
+            <option value="BOTH">양측 모두</option>
+            <option value="UNKNOWN">선택 안 함</option>
+          </select>
+        )}
         <select className="rounded-md border border-ink/15 px-3 py-3" defaultValue="ATTENDING" name="attendance">
           <option value="ATTENDING">참석</option>
           <option value="NOT_ATTENDING">불참</option>
