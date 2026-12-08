@@ -129,6 +129,12 @@ export const invitationVisibilitySchema = z.object({
   contacts: z.boolean().default(false)
 });
 
+export const invitationShareSchema = z.object({
+  title: z.string().max(200).default(""),
+  description: z.string().max(300).default(""),
+  imageId: z.string().default("")
+});
+
 export const invitationConfigSchema = z.object({
   templateId: z.enum(invitationTemplateIds).default("soft-rose"),
   sectionOrder: z.array(z.enum(invitationSectionIds)).default(invitationSectionIds.slice()),
@@ -142,7 +148,8 @@ export const invitationConfigSchema = z.object({
   visibility: invitationVisibilitySchema.default(() => invitationVisibilitySchema.parse({})),
   bankAccounts: z.array(bankAccountSchema).default([]),
   declineWreath: z.boolean().default(false),
-  bgmUrl: z.string().max(500).default("")
+  bgmUrl: z.string().max(500).default(""),
+  share: invitationShareSchema.default(() => invitationShareSchema.parse({}))
 });
 
 export type InvitationGalleryItem = z.infer<typeof invitationGalleryItemSchema>;
@@ -193,7 +200,8 @@ export function createDefaultInvitationConfig(
     visibility: invitationVisibilitySchema.parse({}),
     bankAccounts: [],
     declineWreath: false,
-    bgmUrl: ""
+    bgmUrl: "",
+    share: invitationShareSchema.parse({})
   };
 }
 

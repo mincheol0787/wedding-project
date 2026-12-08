@@ -7,6 +7,7 @@ import { GuestbookEntryManager, GuestbookForm, RsvpForm } from "@/components/inv
 import { InvitationGallery } from "@/components/invitation/shared/invitation-gallery";
 import { KakaoMapEmbed } from "@/components/invitation/shared/kakao-map";
 import { directionLinks, googleCalendarUrl } from "@/lib/invitation/links";
+import { shareCard } from "@/lib/invitation/share";
 import {
   type InvitationConfig,
   type InvitationGalleryItem,
@@ -102,7 +103,7 @@ export function InvitationView({ invitation }: InvitationViewProps) {
         </div>
         {invitation.mode === "published" ? (
           <div className="border-t border-[#f3ebe5] px-4 py-6">
-            <InvitationShare title={`${invitation.groomName} · ${invitation.brideName} 결혼식`} />
+            <InvitationShare description={shareCard(invitation).description} title={shareCard(invitation).title} />
           </div>
         ) : null}
       </article>

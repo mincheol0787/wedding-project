@@ -4,6 +4,8 @@ import { guestbookPasswordError, sameGuestPhone } from "../lib/invitation/guest"
 import { calendarStamp, directionLinks, googleCalendarUrl } from "../lib/invitation/links";
 import { GALLERY_MAX, assertGallery, cleanBgmUrl, nextPublishState, removedUploadUrls } from "../lib/invitation/publish";
 import { createScheduleSchema } from "../lib/project/schedule";
+import { shareCard } from "../lib/invitation/share";
+import { createDefaultInvitationConfig } from "../lib/invitation/types";
 import { hashPassword, verifyPassword } from "../server/auth/password";
 
 test("gallery accepts a small jpeg and rejects a huge payload", () => {
@@ -104,4 +106,25 @@ test("only uploaded photos removed from the gallery are cleaned up", () => {
     { src: "https://example.com/c.jpg" }
   ];
   assert.deepEqual(removedUploadUrls(before, [before[0]]), [`${blob}b.jpg`, `${blob}b-t.jpg`]);
+});
+
+test("share card uses custom values, else names, KST date, venue and the main photo", () => {
+  const blob = "https://abc123.public.blob.vercel-storage.com/gallery/u/";
+  const gallery = [
+    { id: "a", src: `${blob}a.jpg`, fileName: "a.jpg" },
+    { id: "b", src: `${blob}b.jpg`, fileName: "b.jpg" }
+  ];
+  const config = createDefaultInvitationConfig();
+  config.galleryOptions.mainImageId = "b";
+  const base = { groomName: "민수", brideName: "지은", eventDate: new Date("2027-05-15T03:30:00.000Z"), venueName: "라비앙", gallery };
+
+  const fallback = shareCard({ ...base, config });
+  assert.equal(fallback.title, "민수 · 지은 결혼식");
+  assert.match(fallback.description, /2027년 5월 15일.*오후 12:30.*라비앙/);
+  assert.equal(fallback.imageUrl, `${blob}b.jpg`);
+
+  config.share = { title: "저희 결혼해요", description: "5월에 만나요", imageId: "a" };
+  assert.deepEqual(shareCard({ ...base, config }), { title: "저희 결혼해요", description: "5월에 만나요", imageUrl: `${blob}a.jpg` });
+
+  assert.equal(shareCard({ ...base, config, gallery: [{ id: "a", src: "data:image/jpeg;base64,aa", fileName: "a" }] }).imageUrl, null);
 });

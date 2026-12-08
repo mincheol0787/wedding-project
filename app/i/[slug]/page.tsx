@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { InvitationView, type InvitationViewData } from "@/components/invitation/shared/invitation-view";
 import { AppTopNav } from "@/components/layout/app-top-nav";
 import { createDefaultInvitationConfig } from "@/lib/invitation/types";
+import { shareCard } from "@/lib/invitation/share";
 import { getPublishedInvitationBySlug } from "@/server/invitations/public-query";
 
 type InvitationPageProps = {
@@ -26,21 +27,16 @@ export async function generateMetadata({ params }: InvitationPageProps): Promise
     return { title: "청첩장을 찾을 수 없습니다" };
   }
 
-  const when = invitation.eventDate ?? invitation.weddingProject.weddingDate;
-  const dateLabel = when
-    ? new Intl.DateTimeFormat("ko-KR", {
-        dateStyle: "long",
-        timeStyle: "short",
-        timeZone: "Asia/Seoul"
-      }).format(when)
-    : "";
-  const venue = invitation.venueName ?? invitation.weddingProject.venueName ?? "";
+  const card = shareCard({
+    groomName: invitation.weddingProject.groomName,
+    brideName: invitation.weddingProject.brideName,
+    eventDate: invitation.eventDate ?? invitation.weddingProject.weddingDate,
+    venueName: invitation.venueName ?? invitation.weddingProject.venueName,
+    config: invitation.parsedConfig,
+    gallery: invitation.parsedGallery
+  });
 
-  return invitationMetadata(
-    `${invitation.weddingProject.groomName} · ${invitation.weddingProject.brideName} 결혼식`,
-    [dateLabel, venue].filter(Boolean).join(" · "),
-    slug
-  );
+  return invitationMetadata(card.title, card.description, slug);
 }
 
 function invitationMetadata(title: string, description: string, slug: string): Metadata {

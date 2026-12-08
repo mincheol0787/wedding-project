@@ -922,6 +922,43 @@ export function InvitationEditor({
           </div>
         </section>
 
+        <section className="grid gap-4 rounded-md border border-ink/10 bg-white/95 p-5 shadow-[0_18px_60px_rgba(36,36,36,0.05)] sm:p-6">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-rose">Share</p>
+            <h2 className="mt-2 text-2xl font-semibold text-ink">카카오톡 공유 카드</h2>
+            <p className="mt-2 text-sm leading-6 text-ink/60">
+              비워 두면 이름, 예식 일시·장소, 대표 사진으로 자동으로 만들어집니다. 링크를 직접 붙여 넣어도 같은 카드가 보입니다.
+            </p>
+          </div>
+          <Input
+            label="공유 제목"
+            value={config.share.title}
+            onChange={(value) => setConfig((current) => ({ ...current, share: { ...current.share, title: value } }))}
+          />
+          <Input
+            label="공유 설명"
+            value={config.share.description}
+            onChange={(value) => setConfig((current) => ({ ...current, share: { ...current.share, description: value } }))}
+          />
+          <label className="grid gap-2 text-sm font-medium text-ink">
+            공유 사진
+            <select
+              className="rounded-md border border-ink/12 bg-[#fbfcfb] px-4 py-3 text-sm outline-none"
+              onChange={(event) =>
+                setConfig((current) => ({ ...current, share: { ...current.share, imageId: event.target.value } }))
+              }
+              value={config.share.imageId}
+            >
+              <option value="">대표 사진 사용</option>
+              {gallery.map((item, index) => (
+                <option key={item.id} value={item.id}>
+                  {index + 1}번 사진 · {item.fileName}
+                </option>
+              ))}
+            </select>
+          </label>
+        </section>
+
         <section
           className="grid gap-5 rounded-md border border-ink/10 bg-white/95 p-5 shadow-[0_18px_60px_rgba(36,36,36,0.05)] sm:p-6"
           data-preview-target="cover"

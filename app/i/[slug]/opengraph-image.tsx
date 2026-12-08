@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { shareCard } from "@/lib/invitation/share";
 import { getPublishedInvitationBySlug } from "@/server/invitations/public-query";
 
 export const alt = "모바일 청첩장";
@@ -18,7 +19,7 @@ export default async function OpenGraphImage({
   const slug = decodeURIComponent((await params).slug).trim();
   const card =
     slug === "sample"
-      ? { title: "민수 · 서연", detail: "2026년 10월 24일 · 라비앙 웨딩홀" }
+      ? { title: "민수 · 서연", detail: "2026년 10월 24일 · 라비앙 웨딩홀", imageUrl: null }
       : await publishedCard(slug);
   const font = await loadFont();
 
@@ -30,12 +31,34 @@ export default async function OpenGraphImage({
           height: "100%",
           display: "flex",
           flexDirection: "column",
-          justifyContent: "center",
+          justifyContent: card.imageUrl ? "flex-end" : "center",
           background: "#f7f2ed",
-          color: "#243028",
-          padding: "72px"
+          color: card.imageUrl ? "#ffffff" : "#243028",
+          padding: "72px",
+          position: "relative"
         }}
       >
+        {card.imageUrl ? (
+          <img
+            alt=""
+            height={630}
+            src={card.imageUrl}
+            style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", objectFit: "cover" }}
+            width={1200}
+          />
+        ) : null}
+        {card.imageUrl ? (
+          <div
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              width: "100%",
+              height: "100%",
+              background: "linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,0.55) 100%)"
+            }}
+          />
+        ) : null}
         <div style={{ fontSize: 28, letterSpacing: 6 }}>WEDDING INVITATION</div>
         <div style={{ marginTop: 28, fontSize: 84, fontWeight: 600 }}>{card.title}</div>
         <div style={{ marginTop: 24, fontSize: 32 }}>{card.detail}</div>
@@ -51,22 +74,29 @@ export default async function OpenGraphImage({
 async function publishedCard(slug: string) {
   const invitation = await getPublishedInvitationBySlug(slug);
   if (!invitation) {
-    return { title: "청첩장", detail: "링크를 다시 확인해 주세요." };
+    return { title: "청첩장", detail: "링크를 다시 확인해 주세요.", imageUrl: null };
   }
 
-  const when = invitation.eventDate ?? invitation.weddingProject.weddingDate;
-  const dateLabel = when
-    ? new Intl.DateTimeFormat("ko-KR", {
-        dateStyle: "long",
-        timeStyle: "short",
-        timeZone: "Asia/Seoul"
-      }).format(when)
-    : "";
-  const venue = invitation.venueName ?? invitation.weddingProject.venueName ?? "";
+  const card = shareCard({
+    groomName: invitation.weddingProject.groomName,
+    brideName: invitation.weddingProject.brideName,
+    eventDate: invitation.eventDate ?? invitation.weddingProject.weddingDate,
+    venueName: invitation.venueName ?? invitation.weddingProject.venueName,
+    config: invitation.parsedConfig,
+    gallery: invitation.parsedGallery
+  });
+
+  // 사진이 지워졌거나 열리지 않으면 글자만 있는 카드로 대신한다.
+  const imageOk = card.imageUrl
+    ? await fetch(card.imageUrl, { method: "HEAD", signal: AbortSignal.timeout(3000) })
+        .then((response) => response.ok)
+        .catch(() => false)
+    : false;
 
   return {
     title: `${invitation.weddingProject.groomName} · ${invitation.weddingProject.brideName}`,
-    detail: [dateLabel, venue].filter(Boolean).join(" · ")
+    detail: card.description,
+    imageUrl: imageOk ? card.imageUrl : null
   };
 }
 
