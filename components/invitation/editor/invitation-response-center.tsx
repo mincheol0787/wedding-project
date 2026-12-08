@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { manageRsvpAction } from "@/app/dashboard/projects/[projectId]/invitation/rsvp-actions";
 import { deleteGuestbookEntryAction, toggleGuestbookVisibilityAction } from "@/app/dashboard/projects/[projectId]/invitation/guestbook-actions";
 
 type Attendance = "ATTENDING" | "NOT_ATTENDING" | "UNDECIDED";
@@ -136,6 +137,32 @@ export function InvitationResponseCenter({ data, projectId }: InvitationResponse
     });
   }
 
+  const [editingRsvpId, setEditingRsvpId] = useState<string>();
+
+  function submitRsvp(formData: FormData) {
+    startTransition(async () => {
+      setError(undefined);
+      setMessage(undefined);
+      const result = await manageRsvpAction(projectId, formData);
+      if (result.error) {
+        setError(result.error);
+      } else {
+        setMessage(result.message);
+        setEditingRsvpId(undefined);
+      }
+    });
+  }
+
+  function deleteRsvp(rsvpId: string) {
+    if (!window.confirm("이 참석 응답을 삭제할까요? 집계에서도 빠집니다.")) {
+      return;
+    }
+    const formData = new FormData();
+    formData.set("rsvpId", rsvpId);
+    formData.set("intent", "delete");
+    submitRsvp(formData);
+  }
+
   function deleteEntry(entryId: string) {
     if (!window.confirm("이 방명록 메시지를 삭제할까요? 되돌릴 수 없습니다.")) {
       return;
@@ -202,7 +229,7 @@ export function InvitationResponseCenter({ data, projectId }: InvitationResponse
         <div>
           <div className="flex items-center justify-between">
             <h3 className="text-lg font-semibold text-ink">참석 응답</h3>
-            <span className="text-xs text-ink/45">최근 200건</span>
+            <span className="text-xs text-ink/45">전체 {data.rsvps.length}건</span>
           </div>
           <div className="mt-3 overflow-hidden rounded-md border border-ink/10">
             {data.rsvps.length ? (
@@ -216,27 +243,81 @@ export function InvitationResponseCenter({ data, projectId }: InvitationResponse
                       <th className="px-3 py-3">인원</th>
                       <th className="px-3 py-3">요청사항</th>
                       <th className="px-3 py-3">응답일</th>
+                      <th className="px-3 py-3">관리</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-ink/10">
-                    {data.rsvps.map((rsvp) => (
-                      <tr className="bg-white text-ink/70" key={rsvp.id}>
-                        <td className="px-3 py-3">
-                          <p className="font-medium text-ink">{rsvp.name}</p>
-                          {rsvp.phone ? <p className="mt-1 text-xs text-ink/45">{rsvp.phone}</p> : null}
-                        </td>
-                        <td className="px-3 py-3">{sideLabel[rsvp.side]}</td>
-                        <td className="px-3 py-3">{attendanceLabel[rsvp.attendance]}</td>
-                        <td className="px-3 py-3">
-                          성인 {rsvp.guestCount}
-                          {rsvp.childCount > 0 ? ` · 아동 ${rsvp.childCount}` : ""}
-                        </td>
-                        <td className="max-w-[240px] px-3 py-3 text-xs leading-5">
-                          {rsvp.mealOption || rsvp.message || "-"}
-                        </td>
-                        <td className="px-3 py-3 text-xs text-ink/45">{formatDate(rsvp.createdAt)}</td>
-                      </tr>
-                    ))}
+                    {data.rsvps.map((rsvp) =>
+                      editingRsvpId === rsvp.id ? (
+                        <tr className="bg-[#fbfcfb] text-ink/70" key={rsvp.id}>
+                          <td className="px-3 py-3 font-medium text-ink">{rsvp.name}</td>
+                          <td className="px-3 py-3">
+                            <select aria-label="구분" className="rounded border border-ink/15 px-2 py-1" defaultValue={rsvp.side} form={`rsvp-${rsvp.id}`} name="side">
+                              {Object.entries(sideLabel).map(([value, label]) => (
+                                <option key={value} value={value}>{label}</option>
+                              ))}
+                            </select>
+                          </td>
+                          <td className="px-3 py-3">
+                            <select aria-label="참석" className="rounded border border-ink/15 px-2 py-1" defaultValue={rsvp.attendance} form={`rsvp-${rsvp.id}`} name="attendance">
+                              {Object.entries(attendanceLabel).map(([value, label]) => (
+                                <option key={value} value={value}>{label}</option>
+                              ))}
+                            </select>
+                          </td>
+                          <td className="px-3 py-3">
+                            <input aria-label="성인 인원" className="w-14 rounded border border-ink/15 px-2 py-1" defaultValue={rsvp.guestCount} form={`rsvp-${rsvp.id}`} max={20} min={0} name="guestCount" type="number" />
+                            <input aria-label="아동 인원" className="ml-1 w-14 rounded border border-ink/15 px-2 py-1" defaultValue={rsvp.childCount} form={`rsvp-${rsvp.id}`} max={20} min={0} name="childCount" type="number" />
+                          </td>
+                          <td className="px-3 py-3 text-xs">{rsvp.mealOption || rsvp.message || "-"}</td>
+                          <td className="px-3 py-3 text-xs text-ink/45">{formatDate(rsvp.createdAt)}</td>
+                          <td className="whitespace-nowrap px-3 py-3">
+                            <form
+                              action={(formData) => submitRsvp(formData)}
+                              id={`rsvp-${rsvp.id}`}
+                            >
+                              <input name="rsvpId" type="hidden" value={rsvp.id} />
+                              <button className="rounded border border-sage/40 px-2 py-1 text-xs text-sage" disabled={pending} type="submit">
+                                저장
+                              </button>
+                              <button className="ml-1 px-2 py-1 text-xs text-ink/50" onClick={() => setEditingRsvpId(undefined)} type="button">
+                                취소
+                              </button>
+                            </form>
+                          </td>
+                        </tr>
+                      ) : (
+                        <tr className="bg-white text-ink/70" key={rsvp.id}>
+                          <td className="px-3 py-3">
+                            <p className="font-medium text-ink">{rsvp.name}</p>
+                            {rsvp.phone ? <p className="mt-1 text-xs text-ink/45">{rsvp.phone}</p> : null}
+                          </td>
+                          <td className="px-3 py-3">{sideLabel[rsvp.side]}</td>
+                          <td className="px-3 py-3">{attendanceLabel[rsvp.attendance]}</td>
+                          <td className="px-3 py-3">
+                            성인 {rsvp.guestCount}
+                            {rsvp.childCount > 0 ? ` · 아동 ${rsvp.childCount}` : ""}
+                          </td>
+                          <td className="max-w-[240px] px-3 py-3 text-xs leading-5">
+                            {rsvp.mealOption || rsvp.message || "-"}
+                          </td>
+                          <td className="px-3 py-3 text-xs text-ink/45">{formatDate(rsvp.createdAt)}</td>
+                          <td className="whitespace-nowrap px-3 py-3">
+                            <button className="rounded border border-ink/12 px-2 py-1 text-xs" onClick={() => setEditingRsvpId(rsvp.id)} type="button">
+                              수정
+                            </button>
+                            <button
+                              className="ml-1 rounded border border-rose/30 px-2 py-1 text-xs text-rose"
+                              disabled={pending}
+                              onClick={() => deleteRsvp(rsvp.id)}
+                              type="button"
+                            >
+                              삭제
+                            </button>
+                          </td>
+                        </tr>
+                      )
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -249,7 +330,7 @@ export function InvitationResponseCenter({ data, projectId }: InvitationResponse
         <div>
           <div className="flex items-center justify-between">
             <h3 className="text-lg font-semibold text-ink">방명록 관리</h3>
-            <span className="text-xs text-ink/45">최근 100건</span>
+            <span className="text-xs text-ink/45">전체 {data.guestbookEntries.length}건</span>
           </div>
           <div className="mt-3 grid max-h-[420px] gap-3 overflow-auto rounded-md border border-ink/10 bg-[#fbfcfb] p-3">
             {data.guestbookEntries.length ? (
