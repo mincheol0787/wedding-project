@@ -26,6 +26,10 @@ export type InvitationResponseCenterData = {
     guestbookCount: number;
     hiddenGuestbookCount: number;
   };
+  visits: {
+    total: number;
+    recent: Array<{ day: string; count: number }>;
+  };
   rsvps: Array<{
     id: string;
     name: string;
@@ -35,6 +39,7 @@ export type InvitationResponseCenterData = {
     guestCount: number;
     childCount: number;
     mealOption: string | null;
+    shuttle: boolean | null;
     message: string | null;
     createdAt: string;
     linkLabel: string | null;
@@ -110,6 +115,7 @@ export function InvitationResponseCenter({ data, projectId }: InvitationResponse
         guestCount: String(rsvp.guestCount),
         childCount: String(rsvp.childCount),
         mealOption: rsvp.mealOption ?? "",
+        shuttle: rsvp.shuttle === null ? "" : rsvp.shuttle ? "이용" : "안 함",
         message: rsvp.message ?? "",
         createdAt: formatDate(rsvp.createdAt)
       })),
@@ -118,7 +124,7 @@ export function InvitationResponseCenter({ data, projectId }: InvitationResponse
 
   function handleExportCsv() {
     const rows = [
-      ["이름", "연락처", "구분", "참석 여부", "성인", "아동", "식사", "메시지", "응답일", "링크"],
+      ["이름", "연락처", "구분", "참석 여부", "성인", "아동", "식사", "셔틀", "메시지", "응답일", "링크"],
       ...csvRows.map((row) => [
         row.name,
         row.phone,
@@ -127,6 +133,7 @@ export function InvitationResponseCenter({ data, projectId }: InvitationResponse
         row.guestCount,
         row.childCount,
         row.mealOption,
+        row.shuttle,
         row.message,
         row.createdAt,
         row.link
@@ -261,6 +268,11 @@ export function InvitationResponseCenter({ data, projectId }: InvitationResponse
         />
       </div>
 
+      <VisitStats visits={data.visits} />
+      {shuttleGuests(data.rsvps) ? (
+        <p className="mt-3 text-sm text-ink/65">셔틀버스 이용 예정: {shuttleGuests(data.rsvps)}명 (참석 응답의 성인+아동)</p>
+      ) : null}
+
       <div className="mt-5 grid gap-3 rounded-md border border-ink/10 bg-[#f8faf8] p-4 sm:grid-cols-4">
         <MiniStat label="신랑측" value={`${data.summary.groomGuestCount}명`} />
         <MiniStat label="신부측" value={`${data.summary.brideGuestCount}명`} />
@@ -341,7 +353,7 @@ export function InvitationResponseCenter({ data, projectId }: InvitationResponse
                             <input aria-label="성인 인원" className="w-14 rounded border border-ink/15 px-2 py-1" defaultValue={rsvp.guestCount} form={`rsvp-${rsvp.id}`} max={20} min={0} name="guestCount" type="number" />
                             <input aria-label="아동 인원" className="ml-1 w-14 rounded border border-ink/15 px-2 py-1" defaultValue={rsvp.childCount} form={`rsvp-${rsvp.id}`} max={20} min={0} name="childCount" type="number" />
                           </td>
-                          <td className="px-3 py-3 text-xs">{rsvp.mealOption || rsvp.message || "-"}</td>
+                          <td className="px-3 py-3 text-xs">{requestText(rsvp)}</td>
                           <td className="px-3 py-3 text-xs text-ink/45">{formatDate(rsvp.createdAt)}</td>
                           <td className="px-3 py-3 text-xs">{rsvp.linkLabel ?? DEFAULT_LINK}</td>
                           <td className="whitespace-nowrap px-3 py-3">
@@ -372,7 +384,7 @@ export function InvitationResponseCenter({ data, projectId }: InvitationResponse
                             {rsvp.childCount > 0 ? ` · 아동 ${rsvp.childCount}` : ""}
                           </td>
                           <td className="max-w-[240px] px-3 py-3 text-xs leading-5">
-                            {rsvp.mealOption || rsvp.message || "-"}
+                            {requestText(rsvp)}
                           </td>
                           <td className="px-3 py-3 text-xs text-ink/45">{formatDate(rsvp.createdAt)}</td>
                           <td className="px-3 py-3 text-xs">{rsvp.linkLabel ?? DEFAULT_LINK}</td>
@@ -453,6 +465,39 @@ export function InvitationResponseCenter({ data, projectId }: InvitationResponse
       {message ? <p className="mt-4 rounded-md bg-sage/10 px-3 py-2 text-sm text-sage">{message}</p> : null}
       {error ? <p className="mt-4 rounded-md bg-rose/10 px-3 py-2 text-sm text-rose">{error}</p> : null}
     </section>
+  );
+}
+
+function requestText(rsvp: InvitationResponseCenterData["rsvps"][number]) {
+  return [rsvp.mealOption, rsvp.shuttle ? "셔틀" : null, rsvp.message].filter(Boolean).join(" · ") || "-";
+}
+
+function shuttleGuests(rsvps: InvitationResponseCenterData["rsvps"]) {
+  return rsvps
+    .filter((rsvp) => rsvp.shuttle && rsvp.attendance === "ATTENDING")
+    .reduce((sum, rsvp) => sum + rsvp.guestCount + rsvp.childCount, 0);
+}
+
+function VisitStats({ visits }: { visits: InvitationResponseCenterData["visits"] }) {
+  const max = Math.max(1, ...visits.recent.map((item) => item.count));
+  const week = visits.recent.reduce((sum, item) => sum + item.count, 0);
+
+  return (
+    <div className="mt-5 grid gap-3 rounded-md border border-ink/10 p-4 sm:grid-cols-[auto_1fr] sm:items-end sm:gap-6">
+      <div>
+        <p className="text-xs text-ink/50">방문 (기기당 하루 1회)</p>
+        <p className="mt-1 text-2xl font-semibold text-ink">누적 {visits.total.toLocaleString("ko-KR")}회</p>
+        <p className="text-xs text-ink/50">최근 7일 {week.toLocaleString("ko-KR")}회</p>
+      </div>
+      <ol aria-label="최근 7일 방문" className="grid h-20 grid-cols-7 items-end gap-1.5">
+        {visits.recent.map((item) => (
+          <li className="flex h-full flex-col justify-end text-center" key={item.day} title={`${item.day} · ${item.count}회`}>
+            <span className="block rounded-sm bg-sage/70" style={{ height: `${Math.max(4, (item.count / max) * 100)}%` }} />
+            <span className="mt-1 text-[10px] text-ink/50">{Number(item.day.slice(8))}일</span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 

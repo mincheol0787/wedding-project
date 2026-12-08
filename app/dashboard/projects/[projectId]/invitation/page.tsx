@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { InvitationEditor } from "@/components/invitation/editor/invitation-editor";
 import { InvitationResponseCenter } from "@/components/invitation/editor/invitation-response-center";
 import { ShareLinksPanel } from "@/components/invitation/editor/share-links-panel";
+import { LockPanel } from "@/components/invitation/editor/lock-panel";
 import { parseShareLinkOverrides } from "@/lib/invitation/share-links";
 import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
@@ -115,6 +116,8 @@ export default async function InvitationEditorPage({ params }: InvitationEditorP
           }))}
           projectId={project.id}
         />
+
+        <LockPanel locked={Boolean(invitation.accessPasswordHash)} projectId={project.id} />
 
         {responseDashboard ? (
           <InvitationResponseCenter data={responseDashboard} projectId={project.id} />

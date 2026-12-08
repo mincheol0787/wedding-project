@@ -1036,6 +1036,11 @@ export function InvitationEditor({
               label="열 때 참석 응답 안내 띄우기"
               onChange={(value) => setConfig((current) => ({ ...current, rsvpPopup: value }))}
             />
+            <VisibilityToggle
+              checked={config.rsvpShuttle}
+              label="참석 응답에 셔틀버스 이용 질문"
+              onChange={(value) => setConfig((current) => ({ ...current, rsvpShuttle: value }))}
+            />
             <label className="flex items-center gap-2 rounded-md border border-ink/10 px-4 py-3 text-sm text-ink">
               <input
                 checked={config.declineWreath}

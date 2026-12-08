@@ -194,7 +194,8 @@ export const invitationConfigSchema = z.object({
   notices: z.array(invitationNoticeSchema).max(NOTICE_MAX).default([]),
   deceased: invitationDeceasedSchema.default(() => invitationDeceasedSchema.parse({})),
   ending: invitationEndingSchema.default(() => invitationEndingSchema.parse({})),
-  rsvpPopup: z.boolean().default(false)
+  rsvpPopup: z.boolean().default(false),
+  rsvpShuttle: z.boolean().default(false)
 });
 
 export type InvitationGalleryItem = z.infer<typeof invitationGalleryItemSchema>;
@@ -252,7 +253,8 @@ export function createDefaultInvitationConfig(
     notices: [],
     deceased: invitationDeceasedSchema.parse({}),
     ending: invitationEndingSchema.parse({}),
-    rsvpPopup: false
+    rsvpPopup: false,
+    rsvpShuttle: false
   };
 }
 

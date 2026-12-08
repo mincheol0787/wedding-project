@@ -5,12 +5,21 @@ import {
   manageGuestbookEntryAction,
   submitGuestbookAction,
   submitRsvpAction,
+  unlockInvitationAction,
   type PublicFormState
 } from "@/app/i/[slug]/actions";
 
 const initialState: PublicFormState = {};
 
-export function RsvpForm({ slug, lockedSide }: { slug: string; lockedSide?: "GROOM" | "BRIDE" | "BOTH" }) {
+export function RsvpForm({
+  slug,
+  lockedSide,
+  askShuttle = false
+}: {
+  slug: string;
+  lockedSide?: "GROOM" | "BRIDE" | "BOTH";
+  askShuttle?: boolean;
+}) {
   const [state, formAction, pending] = useActionState(
     submitRsvpAction.bind(null, slug),
     initialState
@@ -64,6 +73,13 @@ export function RsvpForm({ slug, lockedSide }: { slug: string; lockedSide?: "GRO
         <option value="식사 안 함">식사 안 함</option>
         <option value="미정">식사 미정</option>
       </select>
+      {askShuttle ? (
+        <select aria-label="셔틀버스 이용" className="rounded-md border border-ink/15 px-3 py-3" defaultValue="" name="shuttle">
+          <option value="">셔틀버스 이용 여부</option>
+          <option value="yes">셔틀버스 이용</option>
+          <option value="no">셔틀버스 이용 안 함</option>
+        </select>
+      ) : null}
       <textarea
         className="min-h-24 rounded-md border border-ink/15 px-3 py-3"
         name="message"
@@ -81,6 +97,28 @@ export function RsvpForm({ slug, lockedSide }: { slug: string; lockedSide?: "GRO
         type="submit"
       >
         {pending ? "제출 중..." : "참석 여부 보내기"}
+      </button>
+    </form>
+  );
+}
+
+export function UnlockForm({ slug }: { slug: string }) {
+  const [state, formAction, pending] = useActionState(unlockInvitationAction.bind(null, slug), initialState);
+
+  return (
+    <form action={formAction} className="grid gap-3">
+      <input
+        aria-label="비밀번호"
+        autoComplete="off"
+        className="rounded-md border border-ink/15 px-3 py-3"
+        name="password"
+        placeholder="비밀번호"
+        required
+        type="password"
+      />
+      {state.error ? <p className="text-sm text-rose">{state.error}</p> : null}
+      <button className="rounded-md bg-ink px-4 py-3 text-sm font-medium text-white disabled:opacity-60" disabled={pending} type="submit">
+        {pending ? "확인 중..." : "청첩장 열기"}
       </button>
     </form>
   );

@@ -328,6 +328,8 @@ model InvitationProject {
   guestbookEnabled    Boolean           @default(true)
   config              Json?
   guaranteeSettings   Json?
+  // 청첩장 잠금 비밀번호(bcrypt). null이면 잠금 없음.
+  accessPasswordHash  String?
 
   weddingProject      WeddingProject    @relation(fields: [weddingProjectId], references: [id], onDelete: Cascade)
   template            Template?         @relation(fields: [templateId], references: [id], onDelete: SetNull)
@@ -337,6 +339,7 @@ model InvitationProject {
   slugAliases         InvitationSlugAlias[]
   shareLinks          InvitationShareLink[]
   ledgerEntries       GuestLedgerEntry[]
+  visits              InvitationVisit[]
 
   createdAt           DateTime          @default(now())
   updatedAt           DateTime          @updatedAt
@@ -472,6 +475,7 @@ model RSVP {
   guestCount            Int              @default(1)
   childCount            Int              @default(0)
   mealOption            String?
+  shuttle               Boolean?
   message               String?          @db.Text
   privacyConsent        Boolean          @default(false)
   ipAddress             String?
@@ -588,4 +592,16 @@ model GuestLedgerEntry {
   deletedAt           DateTime?
 
   @@index([invitationProjectId, deletedAt])
+}
+
+// 공개 청첩장 하루 방문 수(한국 날짜 기준, 기기당 하루 1회)
+model InvitationVisit {
+  id                  String            @id @default(cuid())
+  invitationProjectId String
+  day                 String
+  count               Int               @default(0)
+
+  invitationProject   InvitationProject @relation(fields: [invitationProjectId], references: [id], onDelete: Cascade)
+
+  @@unique([invitationProjectId, day])
 }

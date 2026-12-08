@@ -76,6 +76,9 @@ async function publishedCard(slug: string) {
   if (!invitation) {
     return { title: "청첩장", detail: "링크를 다시 확인해 주세요.", imageUrl: null };
   }
+  if (invitation.accessPasswordHash) {
+    return { title: "비공개 청첩장", detail: "비밀번호를 받은 분만 볼 수 있어요.", imageUrl: null };
+  }
 
   const card = shareCard({
     groomName: invitation.weddingProject.groomName,

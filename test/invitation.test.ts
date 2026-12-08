@@ -9,6 +9,8 @@ import { shareCard } from "../lib/invitation/share";
 import { dDayLabel, weddingCalendarMonth } from "../lib/invitation/calendar";
 import { createDefaultInvitationConfig, invitationConfigSchema, normalizeSectionOrder, parseInvitationConfig } from "../lib/invitation/types";
 import { hasProfanity } from "../lib/invitation/profanity";
+import { lockPasswordError, lockToken, lockTokenMatches } from "../lib/invitation/lock";
+import { recentVisits } from "../lib/invitation/visits";
 import { hashPassword, verifyPassword } from "../server/auth/password";
 import { applyShareLink, parseShareLinkOverrides } from "../lib/invitation/share-links";
 import { parseLedgerCsv, planLedgerImport } from "../lib/invitation/ledger-import";
@@ -302,4 +304,28 @@ test("notices are capped and hidden on the thanks page with the rsvp popup", () 
   const thanks = thanksConfig(config);
   assert.equal(thanks.visibility.notice, false);
   assert.equal(thanks.rsvpPopup, false);
+});
+
+test("lock cookie only matches the current password hash", () => {
+  const token = lockToken("inv1", "hash-a", "secret");
+  assert.equal(lockTokenMatches(token, "inv1", "hash-a", "secret"), true);
+  assert.equal(lockTokenMatches(token, "inv1", "hash-b", "secret"), false); // 비밀번호를 바꾸면 무효
+  assert.equal(lockTokenMatches(token, "inv2", "hash-a", "secret"), false);
+  assert.equal(lockTokenMatches(undefined, "inv1", "hash-a", "secret"), false);
+  assert.equal(lockTokenMatches("short", "inv1", "hash-a", "secret"), false);
+  assert.ok(lockPasswordError("123"));
+  assert.equal(lockPasswordError("1234"), null);
+});
+
+test("recent visits fill missing Korean days with zero", () => {
+  const now = new Date("2026-12-08T16:00:00Z"); // 한국 12월 9일 01:00
+  const recent = recentVisits([{ day: "2026-12-09", count: 3 }, { day: "2026-12-03", count: 2 }, { day: "2026-11-01", count: 9 }], now);
+  assert.equal(recent.length, 7);
+  assert.deepEqual(recent[0], { day: "2026-12-03", count: 2 });
+  assert.deepEqual(recent[6], { day: "2026-12-09", count: 3 });
+  assert.equal(recent.reduce((sum, item) => sum + item.count, 0), 5);
+});
+
+test("shuttle question is off for older configs", () => {
+  assert.equal(parseInvitationConfig({}).rsvpShuttle, false);
 });
