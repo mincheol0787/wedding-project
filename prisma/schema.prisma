@@ -332,6 +332,7 @@ model InvitationProject {
   guestbookEntries    Guestbook[]
   slugAliases         InvitationSlugAlias[]
   shareLinks          InvitationShareLink[]
+  ledgerEntries       GuestLedgerEntry[]
 
   createdAt           DateTime          @default(now())
   updatedAt           DateTime          @updatedAt
@@ -474,6 +475,7 @@ model RSVP {
 
   invitationProject     InvitationProject @relation(fields: [invitationProjectId], references: [id], onDelete: Cascade)
   shareLink             InvitationShareLink? @relation(fields: [shareLinkId], references: [id], onDelete: SetNull)
+  ledgerEntry           GuestLedgerEntry?
 
   createdAt             DateTime          @default(now())
   updatedAt             DateTime          @updatedAt
@@ -556,4 +558,30 @@ model InvitationShareLink {
   updatedAt           DateTime          @updatedAt
 
   @@index([invitationProjectId])
+}
+
+// 하객 장부: 참석 응답에서 자동으로 생기고, 축의금·감사 연락을 기록한다. 소유자·편집자만 본다.
+model GuestLedgerEntry {
+  id                  String            @id @default(cuid())
+  invitationProjectId String
+  rsvpId              String?           @unique
+  name                String
+  phone               String?
+  side                GuestSide         @default(UNKNOWN)
+  relation            String?
+  amount              Int?
+  method              String?
+  attended            Boolean?
+  thanked             Boolean           @default(false)
+  memo                String?
+  duplicateSuspect    Boolean           @default(false)
+
+  invitationProject   InvitationProject @relation(fields: [invitationProjectId], references: [id], onDelete: Cascade)
+  rsvp                RSVP?             @relation(fields: [rsvpId], references: [id], onDelete: SetNull)
+
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  deletedAt           DateTime?
+
+  @@index([invitationProjectId, deletedAt])
 }

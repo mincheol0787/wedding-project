@@ -10,6 +10,8 @@ import { dDayLabel, weddingCalendarMonth } from "../lib/invitation/calendar";
 import { createDefaultInvitationConfig, normalizeSectionOrder } from "../lib/invitation/types";
 import { hashPassword, verifyPassword } from "../server/auth/password";
 import { applyShareLink, parseShareLinkOverrides } from "../lib/invitation/share-links";
+import { parseLedgerCsv, planLedgerImport } from "../lib/invitation/ledger-import";
+import { ledgerSummary } from "../lib/invitation/ledger";
 
 test("gallery accepts a small jpeg and rejects a huge payload", () => {
   assert.equal(assertGallery([{ src: "data:image/jpeg;base64,aaaa" }]).ok, true);
@@ -198,4 +200,27 @@ test("share link overrides only what it sets and keeps the rest", () => {
   assert.equal(bride.parsedConfig.share.title, "신부측 초대");
   assert.equal(parsedConfig.share.title, "기본 제목", "base config is not mutated");
   assert.equal(parseShareLinkOverrides({ nameOrder: "bad" }).nameOrder, "groomFirst");
+});
+
+test("ledger csv parses five columns and merges by phone", () => {
+  const { rows } = parseLedgerCsv('﻿이름,측,금액,연락처,메모\n김철수,신랑측,"100,000",010-1111-2222,회사\n이영희,신부,50000,,\n김철수,신부,30000,,대학\n박민,,,010-9999-0000,\n박민,,70000,01099990000,\n');
+  assert.equal(rows.length, 5);
+  assert.deepEqual(rows[0], { name: "김철수", side: "GROOM", amount: 100000, phone: "010-1111-2222", memo: "회사" });
+  assert.equal(rows[1].side, "BRIDE");
+  assert.equal(parseLedgerCsv("측,금액\n,1000").error !== undefined, true);
+
+  const plan = planLedgerImport([{ id: "e1", name: "김철수", phone: "01011112222" }], rows);
+  assert.deepEqual(plan.updates.map((u) => u.id), ["e1"]);
+  assert.equal(plan.creates.length, 3, "same phone twice in one file becomes one row");
+  assert.equal(plan.creates.find((c) => c.row.name === "김철수")?.duplicateSuspect, true);
+  assert.equal(plan.creates.find((c) => c.row.name === "박민")?.row.amount, 70000);
+
+  const summary = ledgerSummary([
+    { side: "GROOM", amount: 100000, thanked: true },
+    { side: "GROOM", amount: null, thanked: false },
+    { side: "BRIDE", amount: 50000, thanked: false }
+  ]);
+  assert.equal(summary.total, 150000);
+  assert.equal(summary.thanked, 1);
+  assert.deepEqual(summary.sides.GROOM, { count: 2, amount: 100000 });
 });
