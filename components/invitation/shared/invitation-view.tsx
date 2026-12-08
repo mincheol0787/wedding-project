@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { BgmPlayer } from "@/components/invitation/public/bgm-player";
 import { CopyAccountButton } from "@/components/invitation/public/copy-account-button";
 import { InvitationShare } from "@/components/invitation/public/invitation-share";
 import { GuestbookEntryManager, GuestbookForm, RsvpForm } from "@/components/invitation/public/public-forms";
@@ -90,12 +91,7 @@ export function InvitationView({ invitation }: InvitationViewProps) {
     <main className={`min-h-screen px-3 py-4 text-ink sm:px-4 ${shellClass} ${fontClass}`}>
       <article className="mx-auto max-w-md overflow-hidden rounded-md border border-black/5 bg-white shadow-[0_20px_70px_rgba(36,36,36,0.08)]">
         <InvitationHero coverImage={coverImage} eventDate={eventDate} invitation={invitation} />
-        {invitation.config.bgmUrl ? (
-          <div className="border-b border-[#f3ebe5] px-4 py-4">
-            <p className="mb-2 text-center text-xs text-ink/45">배경음악</p>
-            <audio className="w-full" controls loop preload="none" src={invitation.config.bgmUrl} />
-          </div>
-        ) : null}
+        {invitation.config.bgmUrl ? <BgmPlayer src={invitation.config.bgmUrl} /> : null}
 
         <div className="grid gap-0">
           {sections.map((sectionId) => (

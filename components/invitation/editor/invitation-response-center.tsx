@@ -226,7 +226,7 @@ export function InvitationResponseCenter({ data, projectId }: InvitationResponse
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
-        <div>
+        <div className="min-w-0">
           <div className="flex items-center justify-between">
             <h3 className="text-lg font-semibold text-ink">참석 응답</h3>
             <span className="text-xs text-ink/45">전체 {data.rsvps.length}건</span>

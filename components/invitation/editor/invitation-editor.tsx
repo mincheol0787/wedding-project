@@ -21,7 +21,8 @@ import {
   type InvitationSectionId,
   type InvitationTemplateId
 } from "@/lib/invitation/types";
-import { GALLERY_MAX, type InvitationSaveIntent } from "@/lib/invitation/publish";
+import { upload } from "@vercel/blob/client";
+import { BGM_MAX_BYTES, GALLERY_MAX, type InvitationSaveIntent } from "@/lib/invitation/publish";
 import { createId } from "@/lib/video/editor-state";
 
 type PlaceSearchResult = {
@@ -120,6 +121,34 @@ export function InvitationEditor({
   const [placeResults, setPlaceResults] = useState<PlaceSearchResult[]>([]);
   const [placeSearchError, setPlaceSearchError] = useState<string>();
   const [galleryError, setGalleryError] = useState<string>();
+  const [bgmStatus, setBgmStatus] = useState<string>();
+
+  async function handleBgmFile(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (file.type !== "audio/mpeg" && !file.name.toLowerCase().endsWith(".mp3")) {
+      setBgmStatus("mp3 파일만 올릴 수 있습니다.");
+      return;
+    }
+    if (file.size > BGM_MAX_BYTES) {
+      setBgmStatus("10MB 이하의 mp3 파일을 골라 주세요.");
+      return;
+    }
+    setBgmStatus("uploading");
+    try {
+      const blob = await upload(`bgm/${file.name}`, file, {
+        access: "public",
+        contentType: "audio/mpeg",
+        handleUploadUrl: "/api/uploads/audio"
+      });
+      setConfig((current) => ({ ...current, bgmUrl: blob.url }));
+      setBgmStatus("음원을 올렸습니다. 저장하면 청첩장에 반영됩니다.");
+    } catch (error) {
+      console.error(error);
+      setBgmStatus("음원을 올리지 못했습니다. 잠시 후 다시 시도하거나 https 주소를 직접 넣어 주세요.");
+    }
+  }
   const [isSearchingPlaces, setIsSearchingPlaces] = useState(false);
   const [submitIntent, setSubmitIntent] = useState<InvitationSaveIntent>("save");
   const [draggingSectionId, setDraggingSectionId] = useState<InvitationSectionId | null>(null);
@@ -966,6 +995,21 @@ export function InvitationEditor({
                 value={config.bgmUrl}
               />
             </label>
+            <div className="grid gap-2 text-sm text-ink md:col-span-2">
+              <label className="inline-flex w-fit cursor-pointer items-center rounded-md border border-ink/12 px-4 py-2 font-medium">
+                {bgmStatus === "uploading" ? "음원 올리는 중…" : "mp3 파일 올리기 (10MB 이하)"}
+                <input
+                  accept="audio/mpeg,.mp3"
+                  className="sr-only"
+                  disabled={bgmStatus === "uploading"}
+                  onChange={handleBgmFile}
+                  type="file"
+                />
+              </label>
+              {bgmStatus && bgmStatus !== "uploading" ? (
+                <p className="text-xs text-ink/62" role="status">{bgmStatus}</p>
+              ) : null}
+            </div>
           </div>
         </section>
 
