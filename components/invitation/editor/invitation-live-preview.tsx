@@ -190,7 +190,7 @@ export function InvitationLivePreview({
                         alt={item.alt ?? item.fileName}
                         className="object-cover"
                         fill
-                        src={item.src}
+                        src={item.thumbSrc ?? item.src}
                         unoptimized
                       />
                     </div>

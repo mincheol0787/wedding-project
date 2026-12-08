@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { guestbookPasswordError, sameGuestPhone } from "../lib/invitation/guest";
 import { calendarStamp, directionLinks, googleCalendarUrl } from "../lib/invitation/links";
-import { assertGallery, cleanBgmUrl, nextPublishState } from "../lib/invitation/publish";
+import { GALLERY_MAX, assertGallery, cleanBgmUrl, nextPublishState, removedUploadUrls } from "../lib/invitation/publish";
 import { createScheduleSchema } from "../lib/project/schedule";
 import { hashPassword, verifyPassword } from "../server/auth/password";
 
@@ -84,4 +84,24 @@ test("guestbook password needs 4+ characters and is stored as a hash", async () 
   assert.notEqual(hash, "1234");
   assert.equal(await verifyPassword("1234", hash), true);
   assert.equal(await verifyPassword("4321", hash), false);
+});
+
+test("gallery takes up to 60 uploaded photos with thumbnails", () => {
+  const blob = "https://abc123.public.blob.vercel-storage.com/gallery/u/";
+  const items = Array.from({ length: 60 }, (_, i) => ({ src: `${blob}${i}.jpg`, thumbSrc: `${blob}${i}-t.jpg` }));
+  assert.equal(GALLERY_MAX >= 60, true);
+  assert.equal(assertGallery(items).ok, true);
+  assert.equal("error" in assertGallery([...items, items[0]]), true);
+  assert.equal("error" in assertGallery([{ src: `${blob}a.jpg`, thumbSrc: "javascript:alert(1)" }]), true);
+});
+
+test("only uploaded photos removed from the gallery are cleaned up", () => {
+  const blob = "https://abc123.public.blob.vercel-storage.com/gallery/u/";
+  const before = [
+    { src: `${blob}a.jpg`, thumbSrc: `${blob}a-t.jpg` },
+    { src: `${blob}b.jpg`, thumbSrc: `${blob}b-t.jpg` },
+    { src: "data:image/jpeg;base64,aaaa" },
+    { src: "https://example.com/c.jpg" }
+  ];
+  assert.deepEqual(removedUploadUrls(before, [before[0]]), [`${blob}b.jpg`, `${blob}b-t.jpg`]);
 });

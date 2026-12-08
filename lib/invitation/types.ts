@@ -49,6 +49,7 @@ export const invitationTemplates: Array<{
 export const invitationGalleryItemSchema = z.object({
   id: z.string(),
   src: z.string(),
+  thumbSrc: z.string().optional(),
   fileName: z.string(),
   alt: z.string().optional()
 });

@@ -233,7 +233,7 @@ export function InvitationEditor({
           .map(async (file) => ({
             id: createId("gallery"),
             fileName: file.name,
-            src: await compressImageFile(file),
+            ...(await uploadGalleryPhoto(file)),
             alt: file.name
           }))
       );
@@ -1192,7 +1192,7 @@ export function InvitationEditor({
                 }`}
                 key={item.id}
               >
-                <Image alt={item.alt ?? item.fileName} className="object-cover" fill src={item.src} unoptimized />
+                <Image alt={item.alt ?? item.fileName} className="object-cover" fill src={item.thumbSrc ?? item.src} unoptimized />
                 {isMainImage ? (
                   <span className="absolute left-2 top-2 rounded-md bg-white/92 px-2 py-1 text-[11px] font-semibold text-sage shadow-sm">
                     대표
@@ -1675,12 +1675,39 @@ function formatSavedTime(date: Date) {
   }).format(date);
 }
 
-function compressImageFile(file: File) {
+async function uploadGalleryPhoto(file: File): Promise<{ src: string; thumbSrc?: string }> {
+  const [full, thumb] = await Promise.all([compressImageFile(file, 1280), compressImageFile(file, 480)]);
+  const src = await uploadPhotoData(full);
+
+  if (!src) {
+    // 저장소가 없는 환경: 예전처럼 사진을 DB에 넣는다.
+    return { src: full };
+  }
+
+  return { src, thumbSrc: (await uploadPhotoData(thumb)) ?? src };
+}
+
+async function uploadPhotoData(dataUrl: string) {
+  const body = new FormData();
+  body.set("file", new File([await (await fetch(dataUrl)).blob()], "photo.jpg", { type: "image/jpeg" }));
+  const response = await fetch("/api/uploads/gallery", { method: "POST", body });
+
+  if (response.status === 501) {
+    return null;
+  }
+
+  const result = (await response.json().catch(() => ({}))) as { url?: string; error?: string };
+  if (!response.ok || !result.url) {
+    throw new Error(result.error ?? "사진을 올리지 못했습니다.");
+  }
+  return result.url;
+}
+
+function compressImageFile(file: File, maxEdge: number) {
   return new Promise<string>((resolve, reject) => {
     const image = document.createElement("img");
     const objectUrl = URL.createObjectURL(file);
     image.onload = () => {
-      const maxEdge = 1280;
       const scale = Math.min(1, maxEdge / Math.max(image.width, image.height));
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(image.width * scale));
