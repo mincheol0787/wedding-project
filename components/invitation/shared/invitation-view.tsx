@@ -3,6 +3,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { BgmPlayer } from "@/components/invitation/public/bgm-player";
 import { CopyAccountButton } from "@/components/invitation/public/copy-account-button";
+import { Countdown } from "@/components/invitation/public/countdown";
+import { RsvpPopup } from "@/components/invitation/public/rsvp-popup";
 import { InvitationShare } from "@/components/invitation/public/invitation-share";
 import { GuestbookEntryManager, GuestbookForm, RsvpForm } from "@/components/invitation/public/public-forms";
 import { InvitationGallery } from "@/components/invitation/shared/invitation-gallery";
@@ -95,15 +97,22 @@ export function InvitationView({ invitation }: InvitationViewProps) {
 
   return (
     <main className={`min-h-screen px-3 py-4 text-ink sm:px-4 ${shellClass} ${fontClass}`}>
+      <BackgroundEffect effect={invitation.config.design.effect} />
       <article className="mx-auto max-w-md overflow-hidden rounded-md border border-black/5 bg-white shadow-[0_20px_70px_rgba(36,36,36,0.08)]">
         <InvitationHero coverImage={coverImage} eventDate={eventDate} invitation={invitation} />
         {invitation.config.bgmUrl ? <BgmPlayer src={invitation.config.bgmUrl} /> : null}
 
-        <div className="grid gap-0">
+        <div className="grid gap-0" style={{ zoom: FONT_ZOOM[invitation.config.design.fontScale] }}>
           {sections.map((sectionId) => (
-            <SectionRenderer invitation={invitation} key={sectionId} sectionId={sectionId} />
+            <div id={`section-${sectionId}`} key={sectionId}>
+              <SectionRenderer invitation={invitation} sectionId={sectionId} />
+            </div>
           ))}
+          <InvitationEnding invitation={invitation} />
         </div>
+        {invitation.mode === "published" && invitation.slug && invitation.config.rsvpPopup && sections.includes("rsvp") ? (
+          <RsvpPopup slug={invitation.slug} />
+        ) : null}
         {invitation.mode === "published" ? (
           <div className="border-t border-[#f3ebe5] px-4 py-6">
             {invitation.afterWedding ? (
@@ -306,13 +315,23 @@ function InvitationHero({
         <div className="absolute inset-x-6 bottom-8 flex flex-col rounded-md border border-white/30 bg-white/86 px-4 py-4 text-sm leading-7 text-ink/70 backdrop-blur">
           <p className={brideFirst ? "order-2" : undefined}>
             <span className={parentClass}>
-              {renderParents(invitation.groomFatherName, invitation.groomMotherName)}
+              <Parents
+                father={invitation.groomFatherName}
+                fatherDeceased={invitation.config.deceased.groomFather}
+                mother={invitation.groomMotherName}
+                motherDeceased={invitation.config.deceased.groomMother}
+              />
             </span>
             의 아들 <span className="font-semibold text-ink">{invitation.groomName}</span>
           </p>
           <p>
             <span className={parentClass}>
-              {renderParents(invitation.brideFatherName, invitation.brideMotherName)}
+              <Parents
+                father={invitation.brideFatherName}
+                fatherDeceased={invitation.config.deceased.brideFather}
+                mother={invitation.brideMotherName}
+                motherDeceased={invitation.config.deceased.brideMother}
+              />
             </span>
             의 딸 <span className="font-semibold text-ink">{invitation.brideName}</span>
           </p>
@@ -374,6 +393,7 @@ function SectionRenderer({
       return invitation.eventDate ? (
         <SectionShell title="예식일">
           <WeddingCalendar date={invitation.eventDate} />
+          {invitation.config.design.countdown ? <Countdown date={invitation.eventDate} /> : null}
         </SectionShell>
       ) : null;
 
@@ -426,6 +446,22 @@ function SectionRenderer({
               ) : null}
               <DirectionLinks invitation={invitation} label={copy.mapButtonLabel} />
             </div>
+          </div>
+        </SectionShell>
+      );
+
+    case "notice":
+      return (
+        <SectionShell title="안내 사항">
+          <div className="grid gap-3">
+            {invitation.config.notices.map((notice) => (
+              <article className="rounded-md bg-[#faf6f1] p-4" key={notice.id}>
+                {notice.title ? <h3 className="text-sm font-semibold text-ink">{notice.title}</h3> : null}
+                {notice.body ? (
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-ink/68">{notice.body}</p>
+                ) : null}
+              </article>
+            ))}
           </div>
         </SectionShell>
       );
@@ -610,9 +646,98 @@ function DisabledMessage({ text }: { text: string }) {
   );
 }
 
-function renderParents(father?: string | null, mother?: string | null) {
-  const names = [father, mother].filter(Boolean);
-  return names.length ? names.join(" · ") : "가족";
+function Parents({
+  father,
+  mother,
+  fatherDeceased,
+  motherDeceased
+}: {
+  father?: string | null;
+  mother?: string | null;
+  fatherDeceased: boolean;
+  motherDeceased: boolean;
+}) {
+  const names = [
+    father ? { name: father, deceased: fatherDeceased } : null,
+    mother ? { name: mother, deceased: motherDeceased } : null
+  ].filter((item) => item !== null);
+  if (!names.length) return <>가족</>;
+
+  return (
+    <>
+      {names.map((item, index) => (
+        <span key={item.name}>
+          {index ? " · " : ""}
+          {item.deceased ? <MourningFlower /> : null}
+          {item.name}
+        </span>
+      ))}
+    </>
+  );
+}
+
+// 고인 표기: 故 대신 쓰는 작은 국화 모양
+function MourningFlower() {
+  return (
+    <svg aria-label="고인" className="mr-0.5 inline-block h-3.5 w-3.5 align-[-2px] text-ink/50" role="img" viewBox="0 0 20 20">
+      {Array.from({ length: 12 }, (_, i) => (
+        <ellipse cx="10" cy="5" fill="currentColor" key={i} opacity="0.75" rx="1.5" ry="3.6" transform={`rotate(${i * 30} 10 10)`} />
+      ))}
+      <circle cx="10" cy="10" fill="currentColor" r="2.2" />
+    </svg>
+  );
+}
+
+const FONT_ZOOM = { normal: 1, large: 1.12, xlarge: 1.25 } as const;
+
+function InvitationEnding({ invitation }: { invitation: InvitationViewData }) {
+  const { message, imageId } = invitation.config.ending;
+  const image = imageId ? invitation.gallery.find((item) => item.id === imageId) : undefined;
+  if (!message.trim() && !image) return null;
+
+  return (
+    <section className="border-t border-[#f3ebe5] px-4 py-10 text-center sm:px-6">
+      {image ? (
+        <div className="relative mx-auto aspect-[4/5] w-full overflow-hidden rounded-md">
+          <Image alt={image.alt ?? image.fileName} className="object-cover" fill src={image.src} unoptimized />
+        </div>
+      ) : null}
+      {message.trim() ? (
+        <p className="mt-6 whitespace-pre-wrap text-base leading-8 text-ink/72">{message}</p>
+      ) : null}
+    </section>
+  );
+}
+
+// 꽃잎·눈이 천천히 떨어지는 배경. 위치는 고정값이라 서버·브라우저 렌더가 같다.
+function BackgroundEffect({ effect }: { effect: InvitationConfig["design"]["effect"] }) {
+  if (effect === "none") return null;
+  const petal = effect === "petal";
+
+  return (
+    <div aria-hidden className="pointer-events-none fixed inset-0 z-20 overflow-hidden">
+      {Array.from({ length: 14 }, (_, i) => {
+        const size = petal ? 9 + (i % 4) * 2 : 4 + (i % 3) * 2;
+        return (
+          <span
+            className="invitation-fall"
+            key={i}
+            style={{
+              left: `${(i * 37 + 5) % 100}%`,
+              width: size,
+              height: petal ? size * 0.8 : size,
+              borderRadius: petal ? "100% 0 100% 0" : "9999px",
+              background: petal ? "#f4c6cf" : "#ffffff",
+              boxShadow: petal ? undefined : "0 0 4px rgba(120,120,140,0.45)",
+              animationDuration: `${10 + (i % 5) * 2}s`,
+              animationDelay: `${-i * 1.4}s`,
+              ["--drift" as string]: `${i % 2 ? 40 : -30}px`
+            }}
+          />
+        );
+      })}
+    </div>
+  );
 }
 
 function shouldRenderSection(sectionId: InvitationSectionId, invitation: InvitationViewData) {
@@ -637,6 +762,8 @@ function shouldRenderSection(sectionId: InvitationSectionId, invitation: Invitat
           invitation.mapLat ||
           invitation.mapLng
       );
+    case "notice":
+      return visibility.notice && invitation.config.notices.some((notice) => notice.title.trim() || notice.body.trim());
     case "contacts":
       return visibility.contacts && Boolean(invitation.contactPhoneGroom || invitation.contactPhoneBride);
     case "intro":
@@ -666,6 +793,8 @@ function getSectionLabel(sectionId: InvitationSectionId) {
       return "사진 갤러리";
     case "location":
       return "오시는 길";
+    case "notice":
+      return "안내 사항";
     case "contacts":
       return "연락처";
     case "gift":

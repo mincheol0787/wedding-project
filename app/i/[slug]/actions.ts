@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { clientKey, guestbookPasswordError, sameGuestPhone } from "@/lib/invitation/guest";
+import { PROFANITY_ERROR, hasProfanity } from "@/lib/invitation/profanity";
 import { hashPassword, verifyPassword } from "@/server/auth/password";
 import { z } from "zod";
 
@@ -165,6 +166,10 @@ export async function submitGuestbookAction(
     };
   }
 
+  if (hasProfanity(`${parsed.data.name} ${parsed.data.message}`)) {
+    return { error: PROFANITY_ERROR };
+  }
+
   await prisma.guestbook.create({
     data: {
       invitationProjectId: invitation.id,
@@ -205,6 +210,10 @@ export async function manageGuestbookEntryAction(
 
   if (parsed.data.intent === "edit" && !parsed.data.message) {
     return { error: "메시지를 입력해 주세요." };
+  }
+
+  if (parsed.data.intent === "edit" && hasProfanity(parsed.data.message ?? "")) {
+    return { error: PROFANITY_ERROR };
   }
 
   const entry = await prisma.guestbook.findFirst({

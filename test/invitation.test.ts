@@ -7,13 +7,14 @@ import { createScheduleSchema } from "../lib/project/schedule";
 import { createPublicSlug, publicSlugError } from "../lib/slug";
 import { shareCard } from "../lib/invitation/share";
 import { dDayLabel, weddingCalendarMonth } from "../lib/invitation/calendar";
-import { createDefaultInvitationConfig, normalizeSectionOrder } from "../lib/invitation/types";
+import { createDefaultInvitationConfig, invitationConfigSchema, normalizeSectionOrder, parseInvitationConfig } from "../lib/invitation/types";
+import { hasProfanity } from "../lib/invitation/profanity";
 import { hashPassword, verifyPassword } from "../server/auth/password";
 import { applyShareLink, parseShareLinkOverrides } from "../lib/invitation/share-links";
 import { parseLedgerCsv, planLedgerImport } from "../lib/invitation/ledger-import";
 import { ledgerSummary } from "../lib/invitation/ledger";
 import { guaranteeEstimate, parseGuaranteeSettings, rsvpCounts } from "../lib/invitation/guarantee";
-import { isAfterWedding } from "../lib/invitation/calendar";
+import { countdownParts, isAfterWedding } from "../lib/invitation/calendar";
 import { thanksConfig } from "../lib/invitation/thanks";
 
 test("gallery accepts a small jpeg and rejects a huge payload", () => {
@@ -265,4 +266,40 @@ test("thanks page starts at midnight KST the day after the wedding", () => {
     [thanks.visibility.rsvp, thanks.visibility.gift, thanks.visibility.location, thanks.visibility.calendar, thanks.visibility.gallery],
     [false, false, false, false, true]
   );
+});
+
+test("guestbook blocks swear words even with spaces or symbols, but not 시발점", () => {
+  assert.equal(hasProfanity("결혼 축하해요!"), false);
+  assert.equal(hasProfanity("씨 발"), true);
+  assert.equal(hasProfanity("ㅅ.ㅂ 부럽다"), true);
+  assert.equal(hasProfanity("F*U*C*K"), true);
+  assert.equal(hasProfanity("새로운 시발점이 되길"), false);
+});
+
+test("countdown splits the remaining time and stops after the ceremony", () => {
+  const target = new Date("2027-05-15T03:00:00Z");
+  assert.deepEqual(countdownParts(target, new Date("2027-05-13T01:58:30Z")), { days: 2, hours: 1, minutes: 1, seconds: 30 });
+  assert.equal(countdownParts(target, target), null);
+});
+
+test("older configs get notices, effects and endings off by default; notice goes after location", () => {
+  const config = parseInvitationConfig({ templateId: "soft-rose", sectionOrder: ["intro", "calendar", "gallery", "location", "contacts", "gift", "rsvp", "guestbook"] });
+  assert.deepEqual(config.notices, []);
+  assert.equal(config.design.fontScale, "normal");
+  assert.equal(config.design.effect, "none");
+  assert.equal(config.design.countdown, false);
+  assert.equal(config.rsvpPopup, false);
+  assert.equal(config.deceased.groomFather, false);
+  assert.equal(config.ending.message, "");
+  assert.equal(config.sectionOrder[config.sectionOrder.indexOf("location") + 1], "notice");
+  assert.equal(config.sectionOrder.filter((id) => id === "notice").length, 1);
+});
+
+test("notices are capped and hidden on the thanks page with the rsvp popup", () => {
+  const notice = { id: "n", title: "셔틀버스", body: "" };
+  assert.equal(invitationConfigSchema.safeParse({ notices: Array(7).fill(notice) }).success, false);
+  const config = { ...createDefaultInvitationConfig(), notices: [notice], rsvpPopup: true };
+  const thanks = thanksConfig(config);
+  assert.equal(thanks.visibility.notice, false);
+  assert.equal(thanks.rsvpPopup, false);
 });

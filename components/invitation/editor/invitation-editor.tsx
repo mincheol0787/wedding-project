@@ -14,6 +14,8 @@ import {
   getDefaultSectionOrder,
   invitationFontPresets,
   invitationSectionIds,
+  NOTICE_MAX,
+  type InvitationNotice,
   invitationTemplates,
   type BankAccount,
   type InvitationConfig,
@@ -523,6 +525,21 @@ export function InvitationEditor({
     }));
   }
 
+  function addNotice(title: string) {
+    setConfig((current) =>
+      current.notices.length >= NOTICE_MAX
+        ? current
+        : { ...current, notices: [...current.notices, { id: createId("notice"), title, body: "" }] }
+    );
+  }
+
+  function updateNotice(id: string, patch: Partial<InvitationNotice>) {
+    setConfig((current) => ({
+      ...current,
+      notices: current.notices.map((item) => (item.id === id ? { ...item, ...patch } : item))
+    }));
+  }
+
   function addBankAccount() {
     setConfig((current) => ({
       ...current,
@@ -914,6 +931,39 @@ export function InvitationEditor({
               />
             </label>
           </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <label className="grid gap-2 text-sm font-medium text-ink">
+              본문 글자 크기
+              <select
+                className="rounded-md border border-ink/12 bg-[#fbfcfb] px-4 py-3 text-sm outline-none"
+                onChange={(event) =>
+                  updateDesign("fontScale", event.target.value as InvitationConfig["design"]["fontScale"])
+                }
+                value={config.design.fontScale}
+              >
+                <option value="normal">보통</option>
+                <option value="large">크게</option>
+                <option value="xlarge">더 크게</option>
+              </select>
+            </label>
+            <label className="grid gap-2 text-sm font-medium text-ink">
+              배경 효과
+              <select
+                className="rounded-md border border-ink/12 bg-[#fbfcfb] px-4 py-3 text-sm outline-none"
+                onChange={(event) => updateDesign("effect", event.target.value as InvitationConfig["design"]["effect"])}
+                value={config.design.effect}
+              >
+                <option value="none">없음</option>
+                <option value="petal">꽃잎</option>
+                <option value="snow">눈</option>
+              </select>
+            </label>
+            <VisibilityToggle
+              checked={config.design.countdown}
+              label="달력 아래 실시간 카운트다운"
+              onChange={(value) => updateDesign("countdown", value)}
+            />
+          </div>
         </section>
 
         <section
@@ -976,6 +1026,16 @@ export function InvitationEditor({
               label="연락처"
               onChange={(value) => updateVisibility("contacts", value)}
             />
+            <VisibilityToggle
+              checked={config.visibility.notice}
+              label="안내 사항"
+              onChange={(value) => updateVisibility("notice", value)}
+            />
+            <VisibilityToggle
+              checked={config.rsvpPopup}
+              label="열 때 참석 응답 안내 띄우기"
+              onChange={(value) => setConfig((current) => ({ ...current, rsvpPopup: value }))}
+            />
             <label className="flex items-center gap-2 rounded-md border border-ink/10 px-4 py-3 text-sm text-ink">
               <input
                 checked={config.declineWreath}
@@ -1013,6 +1073,86 @@ export function InvitationEditor({
               ) : null}
             </div>
           </div>
+        </section>
+
+        <section
+          className="grid gap-4 rounded-md border border-ink/10 bg-white/95 p-5 shadow-[0_18px_60px_rgba(36,36,36,0.05)] sm:p-6"
+          data-preview-target="notice"
+        >
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-rose">Notice</p>
+            <h2 className="mt-2 text-2xl font-semibold text-ink">안내 사항</h2>
+            <p className="mt-2 text-sm leading-6 text-ink/62">
+              셔틀버스, 포토부스, 피로연처럼 하객이 미리 알면 좋은 내용을 최대 {NOTICE_MAX}개까지 적어 주세요.
+            </p>
+          </div>
+          {config.notices.map((notice, index) => (
+            <div className="grid gap-3 rounded-md border border-ink/10 p-4" key={notice.id}>
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-semibold text-ink">안내 {index + 1}</p>
+                <button
+                  className="text-sm text-rose"
+                  onClick={() =>
+                    setConfig((current) => ({
+                      ...current,
+                      notices: current.notices.filter((item) => item.id !== notice.id)
+                    }))
+                  }
+                  type="button"
+                >
+                  삭제
+                </button>
+              </div>
+              <Input label="제목" value={notice.title} onChange={(value) => updateNotice(notice.id, { title: value.slice(0, 40) })} />
+              <Textarea label="내용" value={notice.body} onChange={(value) => updateNotice(notice.id, { body: value.slice(0, 500) })} />
+            </div>
+          ))}
+          {config.notices.length < NOTICE_MAX ? (
+            <div className="flex flex-wrap gap-2">
+              {["셔틀버스", "포토부스", "피로연", "주차", "ATM", ""].map((title) => (
+                <button
+                  className="rounded-md border border-ink/12 px-3 py-2 text-sm text-ink"
+                  key={title || "blank"}
+                  onClick={() => addNotice(title)}
+                  type="button"
+                >
+                  + {title || "직접 입력"}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </section>
+
+        <section className="grid gap-4 rounded-md border border-ink/10 bg-white/95 p-5 shadow-[0_18px_60px_rgba(36,36,36,0.05)] sm:p-6">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-rose">Ending</p>
+            <h2 className="mt-2 text-2xl font-semibold text-ink">마무리 사진과 문구</h2>
+            <p className="mt-2 text-sm leading-6 text-ink/62">청첩장 맨 아래에 보입니다. 둘 다 비우면 나오지 않아요.</p>
+          </div>
+          <label className="grid gap-2 text-sm font-medium text-ink">
+            마무리 사진
+            <select
+              className="rounded-md border border-ink/12 bg-[#fbfcfb] px-4 py-3 text-sm outline-none"
+              onChange={(event) =>
+                setConfig((current) => ({ ...current, ending: { ...current.ending, imageId: event.target.value } }))
+              }
+              value={config.ending.imageId}
+            >
+              <option value="">사진 없음</option>
+              {gallery.map((item, index) => (
+                <option key={item.id} value={item.id}>
+                  {index + 1}번 사진 · {item.fileName}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Textarea
+            label="마무리 문구"
+            value={config.ending.message}
+            onChange={(value) =>
+              setConfig((current) => ({ ...current, ending: { ...current.ending, message: value.slice(0, 500) } }))
+            }
+          />
         </section>
 
         <section className="grid gap-4 rounded-md border border-ink/10 bg-white/95 p-5 shadow-[0_18px_60px_rgba(36,36,36,0.05)] sm:p-6">
@@ -1123,6 +1263,33 @@ export function InvitationEditor({
             <Input label="신부 아버지 성함" value={form.brideFatherName} onChange={(value) => setForm((current) => ({ ...current, brideFatherName: value }))} />
             <Input label="신부 어머니 성함" value={form.brideMotherName} onChange={(value) => setForm((current) => ({ ...current, brideMotherName: value }))} />
           </div>
+          <fieldset className="grid gap-2 text-sm text-ink">
+            <legend className="mb-2 font-medium">고인 표기 (성함 앞에 국화 표시)</legend>
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
+              {(
+                [
+                  ["groomFather", "신랑 아버지"],
+                  ["groomMother", "신랑 어머니"],
+                  ["brideFather", "신부 아버지"],
+                  ["brideMother", "신부 어머니"]
+                ] as const
+              ).map(([key, label]) => (
+                <label className="flex items-center gap-2" key={key}>
+                  <input
+                    checked={config.deceased[key]}
+                    onChange={(event) =>
+                      setConfig((current) => ({
+                        ...current,
+                        deceased: { ...current.deceased, [key]: event.target.checked }
+                      }))
+                    }
+                    type="checkbox"
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <label className="grid gap-2 text-sm font-medium text-ink">
             예식 일시
             <input
@@ -1841,6 +2008,8 @@ function getSectionLabel(sectionId: InvitationSectionId) {
       return "마음 전하실 곳";
     case "rsvp":
       return "참석 여부";
+    case "notice":
+      return "안내 사항";
     case "guestbook":
       return "방명록";
     default:

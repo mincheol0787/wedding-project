@@ -21,3 +21,16 @@ export function dDayLabel(target: Date, now: Date = new Date()) {
 export function isAfterWedding(eventDate: Date | null | undefined, now: Date = new Date()) {
   return Boolean(eventDate) && kstDateKey(now) > kstDateKey(eventDate as Date);
 }
+
+// 예식 시각까지 남은 일·시·분·초. 지났으면 null.
+export function countdownParts(target: Date, now: Date = new Date()) {
+  const ms = target.getTime() - now.getTime();
+  if (ms <= 0) return null;
+  const total = Math.floor(ms / 1000);
+  return {
+    days: Math.floor(total / 86400),
+    hours: Math.floor((total % 86400) / 3600),
+    minutes: Math.floor((total % 3600) / 60),
+    seconds: total % 60
+  };
+}

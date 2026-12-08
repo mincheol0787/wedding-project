@@ -92,3 +92,30 @@ a {
     overflow-x: auto;
   }
 }
+
+/* 청첩장 배경 효과(꽃잎·눈). 화면을 가리지 않게 눌림은 통과시킨다. */
+@keyframes invitation-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(var(--drift, 30px), 110vh, 0) rotate(300deg);
+    opacity: 0;
+  }
+}
+
+.invitation-fall {
+  position: absolute;
+  top: 0;
+  animation: invitation-fall linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .invitation-fall {
+    display: none;
+  }
+}
