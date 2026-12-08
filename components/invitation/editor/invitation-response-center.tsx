@@ -226,14 +226,22 @@ export function InvitationResponseCenter({ data, projectId }: InvitationResponse
             참석 여부와 방명록을 한곳에서 확인하고, 하객 명단은 CSV로 내려받을 수 있어요.
           </p>
         </div>
+        <div className="flex flex-wrap gap-2">
+          <a
+            className="rounded-md border border-ink/15 px-4 py-3 text-sm font-medium text-ink"
+            href={`/dashboard/projects/${projectId}/invitation/ledger`}
+          >
+            하객 장부
+          </a>
         <button
-          className="rounded-md bg-ink px-4 py-3 text-sm font-medium text-white transition hover:bg-ink/88 disabled:cursor-not-allowed disabled:opacity-45"
-          disabled={data.rsvps.length === 0}
-          onClick={handleExportCsv}
-          type="button"
-        >
-          참석 명단 CSV 다운로드
-        </button>
+            className="rounded-md bg-ink px-4 py-3 text-sm font-medium text-white transition hover:bg-ink/88 disabled:cursor-not-allowed disabled:opacity-45"
+            disabled={data.rsvps.length === 0}
+            onClick={handleExportCsv}
+            type="button"
+          >
+            참석 명단 CSV 다운로드
+          </button>
+        </div>
       </div>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
