@@ -125,6 +125,7 @@ export function InvitationEditor({
   const [future, setFuture] = useState<InvitationEditorSnapshot[]>([]);
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
   const previewScrollRef = useRef<HTMLDivElement | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
   const lastSnapshotRef = useRef<string | null>(null);
   const isRestoringSnapshotRef = useRef(false);
 
@@ -143,7 +144,6 @@ export function InvitationEditor({
       }),
     [config, placeQuery]
   );
-  const draftStorageKey = useMemo(() => `mcpage:invitation-draft:${projectId}`, [projectId]);
   const currentSnapshot = useMemo<InvitationEditorSnapshot>(
     () => ({
       form,
@@ -197,21 +197,46 @@ export function InvitationEditor({
     return () => window.clearTimeout(timer);
   }, [currentSnapshot]);
 
+  const serializedSnapshot = useMemo(() => JSON.stringify(currentSnapshot), [currentSnapshot]);
+  const [savedSnapshot, setSavedSnapshot] = useState(serializedSnapshot);
+  const submittedSnapshotRef = useRef(serializedSnapshot);
+  const isDirty = serializedSnapshot !== savedSnapshot;
+  const canAutoSave = !publicUrl && Boolean(form.title.trim() && form.groomName.trim() && form.brideName.trim());
+
+  // 서버가 저장을 끝내면 그 시점의 내용을 저장본으로 기록한다.
   useEffect(() => {
+    if (state.message && !state.error) {
+      setSavedSnapshot(submittedSnapshotRef.current);
+      setLastSavedAt(new Date());
+    }
+  }, [state]);
+
+  // 공개 전 청첩장만 자동저장한다. 공개 중에는 고치는 도중의 글이 하객에게 바로 보이면 안 된다.
+  useEffect(() => {
+    if (!isDirty || pending || !canAutoSave) {
+      return;
+    }
+
     const timer = window.setTimeout(() => {
-      const savedAt = new Date();
-      window.localStorage.setItem(
-        draftStorageKey,
-        JSON.stringify({
-          ...currentSnapshot,
-          savedAt: savedAt.toISOString()
-        })
-      );
-      setLastSavedAt(savedAt);
-    }, 900);
+      const saveButton = formRef.current?.querySelector<HTMLButtonElement>('button[value="save"]');
+      if (saveButton) {
+        setSubmitIntent("save");
+        formRef.current?.requestSubmit(saveButton);
+      }
+    }, 3000);
 
     return () => window.clearTimeout(timer);
-  }, [currentSnapshot, draftStorageKey]);
+  }, [canAutoSave, isDirty, pending, serializedSnapshot]);
+
+  useEffect(() => {
+    if (!isDirty) {
+      return;
+    }
+
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isDirty]);
 
   async function handleGalleryUpload(files: FileList | null) {
     if (!files?.length) {
@@ -587,7 +612,11 @@ export function InvitationEditor({
 
   return (
     <form
-      action={formAction}
+      action={(formData) => {
+        submittedSnapshotRef.current = serializedSnapshot;
+        formAction(formData);
+      }}
+      ref={formRef}
       className="grid gap-6 pb-40 lg:grid-cols-[minmax(340px,4fr)_minmax(0,6fr)] lg:items-start lg:pb-48 xl:gap-8"
     >
       <input name="galleryJson" type="hidden" value={galleryJson} />
@@ -650,7 +679,7 @@ export function InvitationEditor({
           <div className="mt-2 flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
             <div>
               <h2 className="text-2xl font-semibold text-ink">청첩장 내용 수정</h2>
-              <p className="mt-1 text-sm text-ink/55">수정한 내용은 왼쪽 미리보기에 바로 반영됩니다.</p>
+              <p className="mt-1 text-sm text-ink/55">수정한 내용은 미리보기에 바로 반영됩니다.</p>
             </div>
             <span className="w-fit rounded-md bg-[#f4f7f2] px-3 py-2 text-xs font-medium text-ink/60">
               {config.sectionOrder.length}개 화면 구성 중
@@ -667,7 +696,7 @@ export function InvitationEditor({
               <p className="text-sm font-semibold uppercase tracking-[0.18em] text-rose">Design</p>
               <h2 className="mt-2 text-2xl font-semibold text-ink">템플릿과 폰트</h2>
               <p className="mt-2 text-sm leading-6 text-ink/60">
-                템플릿을 누르는 즉시 왼쪽 미리보기에 반영됩니다. 폰트도 바로 바뀌어요.
+                템플릿을 누르는 즉시 미리보기에 반영됩니다. 폰트도 바로 바뀌어요.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -775,7 +804,7 @@ export function InvitationEditor({
             <p className="text-sm font-semibold uppercase tracking-[0.18em] text-rose">Cover</p>
             <h2 className="mt-2 text-2xl font-semibold text-ink">커버 연출</h2>
             <p className="mt-2 text-sm leading-6 text-ink/60">
-              첫 사진을 중심으로 레터링 위치와 색감을 조정합니다. 왼쪽 미리보기에 바로 반영됩니다.
+              첫 사진을 중심으로 레터링 위치와 색감을 조정합니다. 미리보기에 바로 반영됩니다.
             </p>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
@@ -1142,7 +1171,7 @@ export function InvitationEditor({
             <p className="text-sm font-semibold uppercase tracking-[0.18em] text-rose">Gallery</p>
             <h2 className="mt-2 text-2xl font-semibold text-ink">사진 표현 방식</h2>
             <p className="mt-2 text-sm leading-6 text-ink/55">
-              선택하면 왼쪽 미리보기와 공개 페이지에 바로 반영됩니다.
+              선택하면 미리보기와 공개 페이지에 바로 반영됩니다.
             </p>
           </div>
           <div className="grid gap-3 md:grid-cols-3">
@@ -1412,6 +1441,8 @@ export function InvitationEditor({
         <EditorUtilityPanel
           canRedo={future.length > 0}
           canUndo={history.length > 0}
+          isDirty={isDirty}
+          isPublished={Boolean(publicUrl)}
           lastSavedAt={lastSavedAt}
           onCopyPublicUrl={copyPublicUrl}
           onRedo={redoEdit}
@@ -1498,6 +1529,8 @@ export function InvitationEditor({
 function EditorUtilityPanel({
   canRedo,
   canUndo,
+  isDirty,
+  isPublished,
   lastSavedAt,
   onCopyPublicUrl,
   onRedo,
@@ -1509,6 +1542,8 @@ function EditorUtilityPanel({
 }: {
   canRedo: boolean;
   canUndo: boolean;
+  isDirty: boolean;
+  isPublished: boolean;
   lastSavedAt: Date | null;
   onCopyPublicUrl: () => void;
   onRedo: () => void;
@@ -1530,9 +1565,13 @@ function EditorUtilityPanel({
           {requiredPreflightReady ? "공개 준비가 거의 끝났어요" : "공개 전 확인이 필요해요"}
         </h3>
         <p className="mt-2 text-sm leading-6 text-ink/55">
-          {lastSavedAt
-            ? `마지막 자동저장 ${formatSavedTime(lastSavedAt)}`
-            : "입력 내용은 잠시 후 자동저장됩니다."}
+          {isDirty
+            ? isPublished
+              ? "저장하지 않은 변경이 있습니다. 공개 중에는 저장을 눌러야 하객 화면에 반영됩니다."
+              : "변경 내용을 곧 자동으로 저장합니다."
+            : lastSavedAt
+              ? `마지막 저장 ${formatSavedTime(lastSavedAt)}`
+              : "저장된 상태입니다."}
         </p>
         <div className="mt-4 grid grid-cols-2 gap-2">
           <button
