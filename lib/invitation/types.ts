@@ -128,7 +128,7 @@ export const invitationVisibilitySchema = z.object({
   gift: z.boolean().default(true),
   rsvp: z.boolean().default(true),
   guestbook: z.boolean().default(true),
-  contacts: z.boolean().default(false)
+  contacts: z.boolean().default(true)
 });
 
 export const invitationShareSchema = z.object({

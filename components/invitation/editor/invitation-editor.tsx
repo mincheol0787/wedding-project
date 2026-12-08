@@ -479,6 +479,14 @@ export function InvitationEditor({
     }));
   }
 
+  // 연락처를 처음 입력하면 숨겨져 있던 연락처 섹션을 켠다.
+  function updateContactPhone(key: "contactPhoneGroom" | "contactPhoneBride", value: string) {
+    if (value.trim() && !form[key].trim()) {
+      updateVisibility("contacts", true);
+    }
+    setForm((current) => ({ ...current, [key]: value }));
+  }
+
   function updateBankAccount(id: string, patch: Partial<BankAccount>) {
     setConfig((current) => ({
       ...current,
@@ -1003,8 +1011,8 @@ export function InvitationEditor({
             />
           </label>
           <div className="grid gap-4 md:grid-cols-2">
-            <Input label="신랑 연락처" value={form.contactPhoneGroom} onChange={(value) => setForm((current) => ({ ...current, contactPhoneGroom: value }))} />
-            <Input label="신부 연락처" value={form.contactPhoneBride} onChange={(value) => setForm((current) => ({ ...current, contactPhoneBride: value }))} />
+            <Input label="신랑 연락처" value={form.contactPhoneGroom} onChange={(value) => updateContactPhone("contactPhoneGroom", value)} />
+            <Input label="신부 연락처" value={form.contactPhoneBride} onChange={(value) => updateContactPhone("contactPhoneBride", value)} />
           </div>
         </section>
 

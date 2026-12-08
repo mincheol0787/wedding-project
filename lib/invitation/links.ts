@@ -1,16 +1,20 @@
 export function directionLinks(input: {
   name: string;
-  lat: number;
-  lng: number;
+  lat?: number | null;
+  lng?: number | null;
   address?: string | null;
 }) {
   const label = encodeURIComponent(input.name);
   const query = encodeURIComponent([input.name, input.address].filter(Boolean).join(" "));
+  const hasCoords = typeof input.lat === "number" && typeof input.lng === "number";
 
+  // 좌표가 없으면 주소 검색 링크로 대신한다. 티맵 길안내는 좌표가 있어야 열린다.
   return {
-    kakao: `https://map.kakao.com/link/to/${label},${input.lat},${input.lng}`,
+    kakao: hasCoords
+      ? `https://map.kakao.com/link/to/${label},${input.lat},${input.lng}`
+      : `https://map.kakao.com/link/search/${query}`,
     naver: `https://map.naver.com/p/search/${query}`,
-    tmap: `https://tmap.life/route?goalname=${label}&goalx=${input.lng}&goaly=${input.lat}`
+    tmap: hasCoords ? `https://tmap.life/route?goalname=${label}&goalx=${input.lng}&goaly=${input.lat}` : null
   };
 }
 

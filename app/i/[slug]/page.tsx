@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: InvitationPageProps): Promise
 
   const invitation = await getPublishedInvitationBySlug(slug);
   if (!invitation) {
-    return { title: "청첩장을 찾을 수 없습니다" };
+    return { title: "청첩장을 찾을 수 없습니다", robots: { index: false, follow: false } };
   }
 
   const card = shareCard({
@@ -43,6 +43,8 @@ function invitationMetadata(title: string, description: string, slug: string): M
   return {
     title,
     description,
+    // 연락처·계좌가 담긴 페이지라 검색엔진 색인을 막는다. 링크 미리보기(OG)는 그대로 동작한다.
+    robots: { index: false, follow: false },
     openGraph: {
       title,
       description,

@@ -152,3 +152,10 @@ test("older saved section orders get the calendar right after the greeting", () 
   assert.deepEqual(order.slice(0, 3), ["intro", "calendar", "gallery"]);
   assert.equal(order.filter((id) => id === "calendar").length, 1);
 });
+
+test("directions still work with only an address", () => {
+  const links = directionLinks({ name: "라비앙", address: "서울 강남구 테헤란로 1" });
+  assert.match(links.kakao, /map\.kakao\.com\/link\/search\//);
+  assert.match(links.naver, /map\.naver\.com/);
+  assert.equal(links.tmap, null);
+});
