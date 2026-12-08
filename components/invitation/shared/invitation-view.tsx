@@ -40,6 +40,10 @@ export type InvitationViewData = {
   config: InvitationConfig;
   rsvpEnabled: boolean;
   guestbookEnabled: boolean;
+  // 추가 공유 링크에서 들어온 경우의 표시 설정
+  nameOrder?: "groomFirst" | "brideFirst";
+  emphasizeParents?: boolean;
+  lockedSide?: "GROOM" | "BRIDE" | "BOTH";
   guestbookEntries: Array<{
     id: string;
     name: string;
@@ -232,6 +236,8 @@ function InvitationHero({
   minHeightClass?: string;
 }) {
   const copy = invitation.config.copy;
+  const brideFirst = invitation.nameOrder === "brideFirst";
+  const parentClass = invitation.emphasizeParents ? "font-semibold text-ink" : undefined;
 
   return (
     <header
@@ -270,9 +276,9 @@ function InvitationHero({
           className="mt-6 text-5xl font-semibold leading-[0.95]"
           style={{ color: invitation.config.design.heroTextColor }}
         >
-          {invitation.groomName}
+          {brideFirst ? invitation.brideName : invitation.groomName}
           <span className="mx-3">&</span>
-          {invitation.brideName}
+          {brideFirst ? invitation.groomName : invitation.brideName}
         </h1>
         <p className={`mt-5 text-sm leading-7 ${coverImage ? "text-white/84" : "text-ink/60"}`}>
           {eventDate}
@@ -288,14 +294,18 @@ function InvitationHero({
         invitation.groomMotherName ||
         invitation.brideFatherName ||
         invitation.brideMotherName) && (
-        <div className="absolute inset-x-6 bottom-8 rounded-md border border-white/30 bg-white/86 px-4 py-4 text-sm leading-7 text-ink/70 backdrop-blur">
-          <p>
-            {renderParents(invitation.groomFatherName, invitation.groomMotherName)}의 아들{" "}
-            <span className="font-semibold text-ink">{invitation.groomName}</span>
+        <div className="absolute inset-x-6 bottom-8 flex flex-col rounded-md border border-white/30 bg-white/86 px-4 py-4 text-sm leading-7 text-ink/70 backdrop-blur">
+          <p className={brideFirst ? "order-2" : undefined}>
+            <span className={parentClass}>
+              {renderParents(invitation.groomFatherName, invitation.groomMotherName)}
+            </span>
+            의 아들 <span className="font-semibold text-ink">{invitation.groomName}</span>
           </p>
           <p>
-            {renderParents(invitation.brideFatherName, invitation.brideMotherName)}의 딸{" "}
-            <span className="font-semibold text-ink">{invitation.brideName}</span>
+            <span className={parentClass}>
+              {renderParents(invitation.brideFatherName, invitation.brideMotherName)}
+            </span>
+            의 딸 <span className="font-semibold text-ink">{invitation.brideName}</span>
           </p>
         </div>
       )}
@@ -465,7 +475,7 @@ function SectionRenderer({
       return invitation.rsvpEnabled ? (
         <SectionShell description={copy.rsvpDescription} title={copy.rsvpTitle}>
           {invitation.slug && invitation.mode === "published" ? (
-            <RsvpForm slug={invitation.slug} />
+            <RsvpForm lockedSide={invitation.lockedSide} slug={invitation.slug} />
           ) : (
             <DisabledMessage
               text={

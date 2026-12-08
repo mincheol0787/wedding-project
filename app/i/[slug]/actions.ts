@@ -84,7 +84,11 @@ export async function submitRsvpAction(
   const data = {
     name: parsed.data.name,
     phone: parsed.data.phone || null,
-    side: parsed.data.side,
+    side:
+      invitation.shareLink && invitation.shareLink.side !== "UNKNOWN"
+        ? invitation.shareLink.side
+        : parsed.data.side,
+    shareLinkId: invitation.shareLink?.id ?? null,
     attendance: parsed.data.attendance,
     guestCount: parsed.data.guestCount,
     childCount: parsed.data.childCount,
@@ -223,20 +227,26 @@ export async function manageGuestbookEntryAction(
   return { message: parsed.data.intent === "delete" ? "방명록 글을 삭제했습니다." : "방명록 글을 수정했습니다." };
 }
 
+const openWhere = {
+  status: "PUBLISHED" as const,
+  deletedAt: null,
+  weddingProject: { deletedAt: null }
+};
+const openSelect = { id: true, rsvpEnabled: true, guestbookEnabled: true };
+
+// 기본 주소 또는 켜져 있는 추가 공유 링크. 추가 링크면 그 링크의 id와 측도 돌려준다.
 async function findOpenInvitation(slug: string) {
-  return prisma.invitationProject.findFirst({
-    where: {
-      publicSlug: slug,
-      status: "PUBLISHED",
-      deletedAt: null,
-      weddingProject: { deletedAt: null }
-    },
-    select: {
-      id: true,
-      rsvpEnabled: true,
-      guestbookEnabled: true
-    }
+  const invitation = await prisma.invitationProject.findFirst({
+    where: { publicSlug: slug, ...openWhere },
+    select: openSelect
   });
+  if (invitation) return { ...invitation, shareLink: null };
+
+  const link = await prisma.invitationShareLink.findFirst({
+    where: { slug, enabled: true, invitationProject: openWhere },
+    select: { id: true, side: true, invitationProject: { select: openSelect } }
+  });
+  return link ? { ...link.invitationProject, shareLink: { id: link.id, side: link.side } } : null;
 }
 
 async function requestClientKey() {

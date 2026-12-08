@@ -37,6 +37,7 @@ export type InvitationResponseCenterData = {
     mealOption: string | null;
     message: string | null;
     createdAt: string;
+    linkLabel: string | null;
   }>;
   guestbookEntries: Array<{
     id: string;
@@ -59,6 +60,23 @@ const attendanceLabel: Record<Attendance, string> = {
   UNDECIDED: "미정"
 };
 
+const ALL_LINKS = "__all__";
+const DEFAULT_LINK = "기본 링크";
+
+// 링크별 응답 수와 참석 인원(성인+아동). 기본 링크를 맨 앞에 둔다.
+function linkSummary(rsvps: InvitationResponseCenterData["rsvps"]) {
+  const stats = new Map<string, { label: string; responses: number; attending: number }>();
+  stats.set(DEFAULT_LINK, { label: DEFAULT_LINK, responses: 0, attending: 0 });
+  for (const rsvp of rsvps) {
+    const label = rsvp.linkLabel ?? DEFAULT_LINK;
+    const stat = stats.get(label) ?? { label, responses: 0, attending: 0 };
+    stat.responses += 1;
+    if (rsvp.attendance === "ATTENDING") stat.attending += rsvp.guestCount + rsvp.childCount;
+    stats.set(label, stat);
+  }
+  return [...stats.values()];
+}
+
 const sideLabel: Record<GuestSide, string> = {
   GROOM: "신랑측",
   BRIDE: "신부측",
@@ -71,10 +89,20 @@ export function InvitationResponseCenter({ data, projectId }: InvitationResponse
   const [activeEntryId, setActiveEntryId] = useState<string>();
   const [message, setMessage] = useState<string>();
   const [error, setError] = useState<string>();
+  const [linkFilter, setLinkFilter] = useState<string>(ALL_LINKS);
+  const linkStats = useMemo(() => linkSummary(data.rsvps), [data.rsvps]);
+  const rsvps = useMemo(
+    () =>
+      linkFilter === ALL_LINKS
+        ? data.rsvps
+        : data.rsvps.filter((rsvp) => (rsvp.linkLabel ?? DEFAULT_LINK) === linkFilter),
+    [data.rsvps, linkFilter]
+  );
 
   const csvRows = useMemo(
     () =>
-      data.rsvps.map((rsvp) => ({
+      rsvps.map((rsvp) => ({
+        link: rsvp.linkLabel ?? DEFAULT_LINK,
         name: rsvp.name,
         phone: rsvp.phone ?? "",
         side: sideLabel[rsvp.side],
@@ -85,12 +113,12 @@ export function InvitationResponseCenter({ data, projectId }: InvitationResponse
         message: rsvp.message ?? "",
         createdAt: formatDate(rsvp.createdAt)
       })),
-    [data.rsvps]
+    [rsvps]
   );
 
   function handleExportCsv() {
     const rows = [
-      ["이름", "연락처", "구분", "참석 여부", "성인", "아동", "식사", "메시지", "응답일"],
+      ["이름", "연락처", "구분", "참석 여부", "성인", "아동", "식사", "메시지", "응답일", "링크"],
       ...csvRows.map((row) => [
         row.name,
         row.phone,
@@ -100,7 +128,8 @@ export function InvitationResponseCenter({ data, projectId }: InvitationResponse
         row.childCount,
         row.mealOption,
         row.message,
-        row.createdAt
+        row.createdAt,
+        row.link
       ])
     ];
     const csv = rows.map((row) => row.map(escapeCsvCell).join(",")).join("\n");
@@ -229,12 +258,40 @@ export function InvitationResponseCenter({ data, projectId }: InvitationResponse
         <div className="min-w-0">
           <div className="flex items-center justify-between">
             <h3 className="text-lg font-semibold text-ink">참석 응답</h3>
-            <span className="text-xs text-ink/45">전체 {data.rsvps.length}건</span>
+            <span className="text-xs text-ink/45">
+              {linkFilter === ALL_LINKS ? `전체 ${data.rsvps.length}건` : `${rsvps.length}건 / 전체 ${data.rsvps.length}건`}
+            </span>
           </div>
+          {linkStats.length > 1 ? (
+            <div className="mt-3 grid gap-2">
+              <label className="flex items-center gap-2 text-sm text-ink/70">
+                링크
+                <select
+                  className="rounded-md border border-ink/15 px-2 py-1.5 text-sm"
+                  onChange={(event) => setLinkFilter(event.target.value)}
+                  value={linkFilter}
+                >
+                  <option value={ALL_LINKS}>전체</option>
+                  {linkStats.map((stat) => (
+                    <option key={stat.label} value={stat.label}>
+                      {stat.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <ul className="flex flex-wrap gap-2 text-xs text-ink/65">
+                {linkStats.map((stat) => (
+                  <li className="rounded-md border border-ink/10 bg-[#f8faf8] px-2.5 py-1.5" key={stat.label}>
+                    {stat.label}: 응답 {stat.responses}건 · 참석 {stat.attending}명
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           <div className="mt-3 overflow-hidden rounded-md border border-ink/10">
-            {data.rsvps.length ? (
+            {rsvps.length ? (
               <div className="max-h-[420px] overflow-auto">
-                <table className="w-full min-w-[720px] text-left text-sm">
+                <table className="w-full min-w-[800px] text-left text-sm">
                   <thead className="sticky top-0 bg-[#fbfcfb] text-xs font-semibold uppercase tracking-[0.12em] text-ink/45">
                     <tr>
                       <th className="px-3 py-3">이름</th>
@@ -243,11 +300,12 @@ export function InvitationResponseCenter({ data, projectId }: InvitationResponse
                       <th className="px-3 py-3">인원</th>
                       <th className="px-3 py-3">요청사항</th>
                       <th className="px-3 py-3">응답일</th>
+                      <th className="px-3 py-3">링크</th>
                       <th className="px-3 py-3">관리</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-ink/10">
-                    {data.rsvps.map((rsvp) =>
+                    {rsvps.map((rsvp) =>
                       editingRsvpId === rsvp.id ? (
                         <tr className="bg-[#fbfcfb] text-ink/70" key={rsvp.id}>
                           <td className="px-3 py-3 font-medium text-ink">{rsvp.name}</td>
@@ -271,6 +329,7 @@ export function InvitationResponseCenter({ data, projectId }: InvitationResponse
                           </td>
                           <td className="px-3 py-3 text-xs">{rsvp.mealOption || rsvp.message || "-"}</td>
                           <td className="px-3 py-3 text-xs text-ink/45">{formatDate(rsvp.createdAt)}</td>
+                          <td className="px-3 py-3 text-xs">{rsvp.linkLabel ?? DEFAULT_LINK}</td>
                           <td className="whitespace-nowrap px-3 py-3">
                             <form
                               action={(formData) => submitRsvp(formData)}
@@ -302,6 +361,7 @@ export function InvitationResponseCenter({ data, projectId }: InvitationResponse
                             {rsvp.mealOption || rsvp.message || "-"}
                           </td>
                           <td className="px-3 py-3 text-xs text-ink/45">{formatDate(rsvp.createdAt)}</td>
+                          <td className="px-3 py-3 text-xs">{rsvp.linkLabel ?? DEFAULT_LINK}</td>
                           <td className="whitespace-nowrap px-3 py-3">
                             <button className="rounded border border-ink/12 px-2 py-1 text-xs" onClick={() => setEditingRsvpId(rsvp.id)} type="button">
                               수정

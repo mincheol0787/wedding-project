@@ -113,6 +113,10 @@ export default async function InvitationPage({ params }: InvitationPageProps) {
     config: invitation.parsedConfig,
     rsvpEnabled: invitation.rsvpEnabled,
     guestbookEnabled: invitation.guestbookEnabled,
+    nameOrder: invitation.shareLink?.overrides.nameOrder,
+    emphasizeParents: invitation.shareLink?.overrides.emphasizeParents,
+    lockedSide:
+      invitation.shareLink && invitation.shareLink.side !== "UNKNOWN" ? invitation.shareLink.side : undefined,
     guestbookEntries: invitation.guestbookEntries.map((entry) => ({
       id: entry.id,
       name: entry.name,
