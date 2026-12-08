@@ -44,6 +44,8 @@ export type InvitationViewData = {
   nameOrder?: "groomFirst" | "brideFirst";
   emphasizeParents?: boolean;
   lockedSide?: "GROOM" | "BRIDE" | "BOTH";
+  // 예식 후 감사 페이지: 방명록은 읽기만 한다.
+  afterWedding?: boolean;
   guestbookEntries: Array<{
     id: string;
     name: string;
@@ -104,7 +106,14 @@ export function InvitationView({ invitation }: InvitationViewProps) {
         </div>
         {invitation.mode === "published" ? (
           <div className="border-t border-[#f3ebe5] px-4 py-6">
-            <InvitationShare description={shareCard(invitation).description} title={shareCard(invitation).title} />
+            {invitation.afterWedding ? (
+              <InvitationShare
+                description={(invitation.greeting ?? "").split("\n")[0]}
+                title={`${invitation.groomName} · ${invitation.brideName} 감사 인사`}
+              />
+            ) : (
+              <InvitationShare description={shareCard(invitation).description} title={shareCard(invitation).title} />
+            )}
           </div>
         ) : null}
       </article>
@@ -491,7 +500,7 @@ function SectionRenderer({
     case "guestbook":
       return invitation.guestbookEnabled ? (
         <SectionShell description={copy.guestbookDescription} title={copy.guestbookTitle}>
-          {invitation.slug && invitation.mode === "published" ? (
+          {invitation.afterWedding ? null : invitation.slug && invitation.mode === "published" ? (
             <GuestbookForm slug={invitation.slug} />
           ) : (
             <DisabledMessage

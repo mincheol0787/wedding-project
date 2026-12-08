@@ -28,7 +28,16 @@ const inputClass = "w-full min-w-0 rounded-md border border-ink/12 bg-white px-3
 const won = (value: number) => `${value.toLocaleString("ko-KR")}원`;
 const attendanceLabel: Record<string, string> = { ATTENDING: "참석", NOT_ATTENDING: "불참", UNDECIDED: "미정" };
 
-export function GuestLedger({ projectId, entries }: { projectId: string; entries: LedgerEntryItem[] }) {
+export function GuestLedger({
+  projectId,
+  entries,
+  thanksUrl
+}: {
+  projectId: string;
+  entries: LedgerEntryItem[];
+  thanksUrl: string;
+}) {
+  const [copied, setCopied] = useState(false);
   const [sideFilter, setSideFilter] = useState<GuestSideValue | "ALL">("ALL");
   const [onlyUnthanked, setOnlyUnthanked] = useState(false);
   const summary = useMemo(() => ledgerSummary(entries), [entries]);
@@ -83,6 +92,17 @@ export function GuestLedger({ projectId, entries }: { projectId: string; entries
           <CsvUpload projectId={projectId} />
           <button className="rounded-md border border-ink/15 px-3 py-2 text-sm" onClick={downloadCsv} type="button">
             CSV 내려받기
+          </button>
+          <button
+            className="rounded-md border border-ink/15 px-3 py-2 text-sm"
+            onClick={async () => {
+              await navigator.clipboard.writeText(thanksUrl);
+              setCopied(true);
+            }}
+            title="예식 다음 날부터 이 주소가 감사 페이지로 보입니다"
+            type="button"
+          >
+            {copied ? "복사했습니다" : "감사 페이지 주소 복사"}
           </button>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-sm">

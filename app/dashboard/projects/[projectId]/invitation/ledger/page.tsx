@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { GuestLedger } from "@/components/invitation/editor/guest-ledger";
+import { env } from "@/lib/env";
 import { findLedgerInvitation, getLedgerEntries } from "@/server/invitations/ledger";
 
 export const dynamic = "force-dynamic";
@@ -46,6 +47,7 @@ export default async function GuestLedgerPage({ params }: { params: Promise<{ pr
             rsvp: entry.rsvp
           }))}
           projectId={projectId}
+          thanksUrl={`${env.APP_PUBLIC_URL ?? ""}/i/${invitation.publicSlug}`}
         />
       </section>
     </main>
