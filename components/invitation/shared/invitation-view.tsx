@@ -6,7 +6,9 @@ import { InvitationShare } from "@/components/invitation/public/invitation-share
 import { GuestbookEntryManager, GuestbookForm, RsvpForm } from "@/components/invitation/public/public-forms";
 import { InvitationGallery } from "@/components/invitation/shared/invitation-gallery";
 import { KakaoMapEmbed } from "@/components/invitation/shared/kakao-map";
+import { WeddingCalendar } from "@/components/invitation/shared/wedding-calendar";
 import { directionLinks, googleCalendarUrl } from "@/lib/invitation/links";
+import { shareCard } from "@/lib/invitation/share";
 import {
   type InvitationConfig,
   type InvitationGalleryItem,
@@ -102,7 +104,7 @@ export function InvitationView({ invitation }: InvitationViewProps) {
         </div>
         {invitation.mode === "published" ? (
           <div className="border-t border-[#f3ebe5] px-4 py-6">
-            <InvitationShare title={`${invitation.groomName} · ${invitation.brideName} 결혼식`} />
+            <InvitationShare description={shareCard(invitation).description} title={shareCard(invitation).title} />
           </div>
         ) : null}
       </article>
@@ -353,6 +355,13 @@ function SectionRenderer({
         </SectionShell>
       );
 
+    case "calendar":
+      return invitation.eventDate ? (
+        <SectionShell title="예식일">
+          <WeddingCalendar date={invitation.eventDate} />
+        </SectionShell>
+      ) : null;
+
     case "gallery":
       return (
         <SectionShell description={copy.galleryDescription} title={copy.galleryTitle}>
@@ -391,26 +400,17 @@ function SectionRenderer({
               </dl>
             ) : null}
 
-            {typeof invitation.mapLat === "number" && typeof invitation.mapLng === "number" ? (
-              <div className="grid gap-3">
+            <div className="grid gap-3">
+              {typeof invitation.mapLat === "number" && typeof invitation.mapLng === "number" ? (
                 <KakaoMapEmbed
                   address={invitation.venueAddress}
                   lat={invitation.mapLat}
                   lng={invitation.mapLng}
                   title={invitation.venueName || invitation.title}
                 />
-                <DirectionLinks invitation={invitation} label={copy.mapButtonLabel} />
-              </div>
-            ) : invitation.config.placeSearch.placeUrl ? (
-              <a
-                className="inline-flex w-full justify-center rounded-md border border-ink/15 bg-white px-4 py-2 text-sm font-medium text-ink sm:w-fit"
-                href={invitation.config.placeSearch.placeUrl}
-                rel="noreferrer"
-                target="_blank"
-              >
-                지도보기
-              </a>
-            ) : null}
+              ) : null}
+              <DirectionLinks invitation={invitation} label={copy.mapButtonLabel} />
+            </div>
           </div>
         </SectionShell>
       );
@@ -529,8 +529,8 @@ function DirectionLinks({
   const name = invitation.venueName || invitation.title;
   const links = directionLinks({
     name,
-    lat: invitation.mapLat ?? 0,
-    lng: invitation.mapLng ?? 0,
+    lat: invitation.mapLat,
+    lng: invitation.mapLng,
     address: invitation.venueAddress
   });
   const calendar = invitation.eventDate
@@ -545,7 +545,7 @@ function DirectionLinks({
     <div className="flex flex-wrap gap-2">
       <MapLink href={links.kakao}>{label}</MapLink>
       <MapLink href={links.naver}>네이버 지도</MapLink>
-      <MapLink href={links.tmap}>티맵</MapLink>
+      {links.tmap ? <MapLink href={links.tmap}>티맵</MapLink> : null}
       {calendar ? <MapLink href={calendar}>캘린더 담기</MapLink> : null}
       {invitation.slug && invitation.eventDate ? (
         <MapLink href={`/i/${invitation.slug}/calendar`}>일정 파일</MapLink>
@@ -604,6 +604,8 @@ function shouldRenderSection(sectionId: InvitationSectionId, invitation: Invitat
   const visibility = invitation.config.visibility;
 
   switch (sectionId) {
+    case "calendar":
+      return visibility.calendar && Boolean(invitation.eventDate);
     case "gallery":
       return visibility.gallery && invitation.gallery.length > 0;
     case "gift":
@@ -643,6 +645,8 @@ function getSectionLabel(sectionId: InvitationSectionId) {
   switch (sectionId) {
     case "intro":
       return "인사말";
+    case "calendar":
+      return "달력·D-day";
     case "gallery":
       return "사진 갤러리";
     case "location":

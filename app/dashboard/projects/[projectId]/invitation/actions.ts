@@ -4,9 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { assertGallery, cleanBgmUrl, nextPublishState } from "@/lib/invitation/publish";
+import { assertGallery, cleanBgmUrl, nextPublishState, removedUploadUrls } from "@/lib/invitation/publish";
 import { parseKstDateTime } from "@/lib/time";
-import { invitationConfigSchema, invitationGalleryItemSchema } from "@/lib/invitation/types";
+import { invitationConfigSchema, invitationGalleryItemSchema, parseInvitationGallery } from "@/lib/invitation/types";
+import { del } from "@vercel/blob";
 import { updateInvitationProject } from "@/server/invitations/service";
 import { z } from "zod";
 
@@ -166,6 +167,12 @@ export async function saveInvitationAction(
       bgmUrl: bgm.url
     }
   });
+
+  const removed = removedUploadUrls(parseInvitationGallery(project.invitationProject.gallery), gallery.data);
+  if (removed.length && process.env.BLOB_READ_WRITE_TOKEN) {
+    // 저장은 이미 끝났으니 파일 정리가 실패해도 사용자에게 오류를 내지 않는다.
+    await del(removed).catch((error) => console.error("gallery cleanup failed", error));
+  }
 
   revalidatePath("/dashboard");
   revalidatePath(`/dashboard/projects/${projectId}`);

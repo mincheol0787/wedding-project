@@ -233,7 +233,7 @@ export function InvitationEditor({
           .map(async (file) => ({
             id: createId("gallery"),
             fileName: file.name,
-            src: await compressImageFile(file),
+            ...(await uploadGalleryPhoto(file)),
             alt: file.name
           }))
       );
@@ -477,6 +477,14 @@ export function InvitationEditor({
         }
       ]
     }));
+  }
+
+  // 연락처를 처음 입력하면 숨겨져 있던 연락처 섹션을 켠다.
+  function updateContactPhone(key: "contactPhoneGroom" | "contactPhoneBride", value: string) {
+    if (value.trim() && !form[key].trim()) {
+      updateVisibility("contacts", true);
+    }
+    setForm((current) => ({ ...current, [key]: value }));
   }
 
   function updateBankAccount(id: string, patch: Partial<BankAccount>) {
@@ -864,6 +872,11 @@ export function InvitationEditor({
               onChange={(value) => updateVisibility("greeting", value)}
             />
             <VisibilityToggle
+              checked={config.visibility.calendar}
+              label="달력·D-day"
+              onChange={(value) => updateVisibility("calendar", value)}
+            />
+            <VisibilityToggle
               checked={config.visibility.gallery}
               label="사진 화면"
               onChange={(value) => updateVisibility("gallery", value)}
@@ -922,6 +935,43 @@ export function InvitationEditor({
           </div>
         </section>
 
+        <section className="grid gap-4 rounded-md border border-ink/10 bg-white/95 p-5 shadow-[0_18px_60px_rgba(36,36,36,0.05)] sm:p-6">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-rose">Share</p>
+            <h2 className="mt-2 text-2xl font-semibold text-ink">카카오톡 공유 카드</h2>
+            <p className="mt-2 text-sm leading-6 text-ink/60">
+              비워 두면 이름, 예식 일시·장소, 대표 사진으로 자동으로 만들어집니다. 링크를 직접 붙여 넣어도 같은 카드가 보입니다.
+            </p>
+          </div>
+          <Input
+            label="공유 제목"
+            value={config.share.title}
+            onChange={(value) => setConfig((current) => ({ ...current, share: { ...current.share, title: value } }))}
+          />
+          <Input
+            label="공유 설명"
+            value={config.share.description}
+            onChange={(value) => setConfig((current) => ({ ...current, share: { ...current.share, description: value } }))}
+          />
+          <label className="grid gap-2 text-sm font-medium text-ink">
+            공유 사진
+            <select
+              className="rounded-md border border-ink/12 bg-[#fbfcfb] px-4 py-3 text-sm outline-none"
+              onChange={(event) =>
+                setConfig((current) => ({ ...current, share: { ...current.share, imageId: event.target.value } }))
+              }
+              value={config.share.imageId}
+            >
+              <option value="">대표 사진 사용</option>
+              {gallery.map((item, index) => (
+                <option key={item.id} value={item.id}>
+                  {index + 1}번 사진 · {item.fileName}
+                </option>
+              ))}
+            </select>
+          </label>
+        </section>
+
         <section
           className="grid gap-5 rounded-md border border-ink/10 bg-white/95 p-5 shadow-[0_18px_60px_rgba(36,36,36,0.05)] sm:p-6"
           data-preview-target="cover"
@@ -961,8 +1011,8 @@ export function InvitationEditor({
             />
           </label>
           <div className="grid gap-4 md:grid-cols-2">
-            <Input label="신랑 연락처" value={form.contactPhoneGroom} onChange={(value) => setForm((current) => ({ ...current, contactPhoneGroom: value }))} />
-            <Input label="신부 연락처" value={form.contactPhoneBride} onChange={(value) => setForm((current) => ({ ...current, contactPhoneBride: value }))} />
+            <Input label="신랑 연락처" value={form.contactPhoneGroom} onChange={(value) => updateContactPhone("contactPhoneGroom", value)} />
+            <Input label="신부 연락처" value={form.contactPhoneBride} onChange={(value) => updateContactPhone("contactPhoneBride", value)} />
           </div>
         </section>
 
@@ -1192,7 +1242,7 @@ export function InvitationEditor({
                 }`}
                 key={item.id}
               >
-                <Image alt={item.alt ?? item.fileName} className="object-cover" fill src={item.src} unoptimized />
+                <Image alt={item.alt ?? item.fileName} className="object-cover" fill src={item.thumbSrc ?? item.src} unoptimized />
                 {isMainImage ? (
                   <span className="absolute left-2 top-2 rounded-md bg-white/92 px-2 py-1 text-[11px] font-semibold text-sage shadow-sm">
                     대표
@@ -1639,6 +1689,8 @@ function getSectionLabel(sectionId: InvitationSectionId) {
   switch (sectionId) {
     case "intro":
       return "소개";
+    case "calendar":
+      return "달력·D-day";
     case "gallery":
       return "사진";
     case "location":
@@ -1675,12 +1727,39 @@ function formatSavedTime(date: Date) {
   }).format(date);
 }
 
-function compressImageFile(file: File) {
+async function uploadGalleryPhoto(file: File): Promise<{ src: string; thumbSrc?: string }> {
+  const [full, thumb] = await Promise.all([compressImageFile(file, 1280), compressImageFile(file, 480)]);
+  const src = await uploadPhotoData(full);
+
+  if (!src) {
+    // 저장소가 없는 환경: 예전처럼 사진을 DB에 넣는다.
+    return { src: full };
+  }
+
+  return { src, thumbSrc: (await uploadPhotoData(thumb)) ?? src };
+}
+
+async function uploadPhotoData(dataUrl: string) {
+  const body = new FormData();
+  body.set("file", new File([await (await fetch(dataUrl)).blob()], "photo.jpg", { type: "image/jpeg" }));
+  const response = await fetch("/api/uploads/gallery", { method: "POST", body });
+
+  if (response.status === 501) {
+    return null;
+  }
+
+  const result = (await response.json().catch(() => ({}))) as { url?: string; error?: string };
+  if (!response.ok || !result.url) {
+    throw new Error(result.error ?? "사진을 올리지 못했습니다.");
+  }
+  return result.url;
+}
+
+function compressImageFile(file: File, maxEdge: number) {
   return new Promise<string>((resolve, reject) => {
     const image = document.createElement("img");
     const objectUrl = URL.createObjectURL(file);
     image.onload = () => {
-      const maxEdge = 1280;
       const scale = Math.min(1, maxEdge / Math.max(image.width, image.height));
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(image.width * scale));

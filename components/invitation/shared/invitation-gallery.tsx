@@ -227,7 +227,8 @@ function GalleryThumbnail({ disabled, displayMode, index, item, onOpen }: Galler
         alt={item.alt ?? item.fileName}
         className="object-cover transition duration-700 group-hover:scale-105"
         fill
-        src={item.src}
+        sizes="(max-width: 640px) 50vw, 240px"
+        src={item.thumbSrc ?? item.src}
         unoptimized
       />
       <div className="absolute inset-0 bg-black/0 transition duration-300 group-hover:bg-black/8" />

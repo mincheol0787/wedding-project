@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/auth";
 import { env } from "@/lib/env";
 
 type KakaoKeywordSearchResponse = {
@@ -15,6 +16,11 @@ type KakaoKeywordSearchResponse = {
 };
 
 export async function GET(request: NextRequest) {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "로그인이 필요합니다.", results: [] }, { status: 401 });
+  }
+
   const query =
     request.nextUrl.searchParams.get("q")?.trim() ||
     request.nextUrl.searchParams.get("query")?.trim() ||

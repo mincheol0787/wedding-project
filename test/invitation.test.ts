@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { guestbookPasswordError, sameGuestPhone } from "../lib/invitation/guest";
 import { calendarStamp, directionLinks, googleCalendarUrl } from "../lib/invitation/links";
-import { assertGallery, cleanBgmUrl, nextPublishState } from "../lib/invitation/publish";
+import { GALLERY_MAX, assertGallery, cleanBgmUrl, nextPublishState, removedUploadUrls } from "../lib/invitation/publish";
 import { createScheduleSchema } from "../lib/project/schedule";
+import { shareCard } from "../lib/invitation/share";
+import { dDayLabel, weddingCalendarMonth } from "../lib/invitation/calendar";
+import { createDefaultInvitationConfig, normalizeSectionOrder } from "../lib/invitation/types";
 import { hashPassword, verifyPassword } from "../server/auth/password";
 
 test("gallery accepts a small jpeg and rejects a huge payload", () => {
@@ -84,4 +87,75 @@ test("guestbook password needs 4+ characters and is stored as a hash", async () 
   assert.notEqual(hash, "1234");
   assert.equal(await verifyPassword("1234", hash), true);
   assert.equal(await verifyPassword("4321", hash), false);
+});
+
+test("gallery takes up to 60 uploaded photos with thumbnails", () => {
+  const blob = "https://abc123.public.blob.vercel-storage.com/gallery/u/";
+  const items = Array.from({ length: 60 }, (_, i) => ({ src: `${blob}${i}.jpg`, thumbSrc: `${blob}${i}-t.jpg` }));
+  assert.equal(GALLERY_MAX >= 60, true);
+  assert.equal(assertGallery(items).ok, true);
+  assert.equal("error" in assertGallery([...items, items[0]]), true);
+  assert.equal("error" in assertGallery([{ src: `${blob}a.jpg`, thumbSrc: "javascript:alert(1)" }]), true);
+});
+
+test("only uploaded photos removed from the gallery are cleaned up", () => {
+  const blob = "https://abc123.public.blob.vercel-storage.com/gallery/u/";
+  const before = [
+    { src: `${blob}a.jpg`, thumbSrc: `${blob}a-t.jpg` },
+    { src: `${blob}b.jpg`, thumbSrc: `${blob}b-t.jpg` },
+    { src: "data:image/jpeg;base64,aaaa" },
+    { src: "https://example.com/c.jpg" }
+  ];
+  assert.deepEqual(removedUploadUrls(before, [before[0]]), [`${blob}b.jpg`, `${blob}b-t.jpg`]);
+});
+
+test("share card uses custom values, else names, KST date, venue and the main photo", () => {
+  const blob = "https://abc123.public.blob.vercel-storage.com/gallery/u/";
+  const gallery = [
+    { id: "a", src: `${blob}a.jpg`, fileName: "a.jpg" },
+    { id: "b", src: `${blob}b.jpg`, fileName: "b.jpg" }
+  ];
+  const config = createDefaultInvitationConfig();
+  config.galleryOptions.mainImageId = "b";
+  const base = { groomName: "민수", brideName: "지은", eventDate: new Date("2027-05-15T03:30:00.000Z"), venueName: "라비앙", gallery };
+
+  const fallback = shareCard({ ...base, config });
+  assert.equal(fallback.title, "민수 · 지은 결혼식");
+  assert.match(fallback.description, /2027년 5월 15일.*오후 12:30.*라비앙/);
+  assert.equal(fallback.imageUrl, `${blob}b.jpg`);
+
+  config.share = { title: "저희 결혼해요", description: "5월에 만나요", imageId: "a" };
+  assert.deepEqual(shareCard({ ...base, config }), { title: "저희 결혼해요", description: "5월에 만나요", imageUrl: `${blob}a.jpg` });
+
+  assert.equal(shareCard({ ...base, config, gallery: [{ id: "a", src: "data:image/jpeg;base64,aa", fileName: "a" }] }).imageUrl, null);
+});
+
+test("wedding calendar and D-day follow Korean time", () => {
+  // 2027-05-15 12:30 KST. Server runs in UTC, where it is still 03:30 the same day.
+  const wedding = new Date("2027-05-15T03:30:00.000Z");
+  const month = weddingCalendarMonth(wedding);
+  assert.deepEqual([month.year, month.month, month.day], [2027, 5, 15]);
+  assert.deepEqual(month.weeks[0], [null, null, null, null, null, null, 1]); // 2027-05-01 is a Saturday
+  assert.equal(month.weeks.flat().filter(Boolean).length, 31);
+
+  // 2027-05-14 23:30 KST is 14:30 UTC: one day left in Korea.
+  assert.equal(dDayLabel(wedding, new Date("2027-05-14T14:30:00.000Z")), "D-1");
+  // 2027-05-15 00:10 KST is 2027-05-14 15:10 UTC: already the wedding day in Korea.
+  assert.equal(dDayLabel(wedding, new Date("2027-05-14T15:10:00.000Z")), "D-DAY");
+  assert.equal(dDayLabel(wedding, new Date("2027-05-17T01:00:00.000Z")), "D+2");
+  // Late-night wedding: 2027-05-15 23:00 KST is 14:00 UTC on the 15th, calendar still shows the 15th.
+  assert.equal(weddingCalendarMonth(new Date("2027-05-15T14:00:00.000Z")).day, 15);
+});
+
+test("older saved section orders get the calendar right after the greeting", () => {
+  const order = normalizeSectionOrder(["intro", "gallery", "location", "contacts", "gift", "rsvp", "guestbook"], "soft-rose");
+  assert.deepEqual(order.slice(0, 3), ["intro", "calendar", "gallery"]);
+  assert.equal(order.filter((id) => id === "calendar").length, 1);
+});
+
+test("directions still work with only an address", () => {
+  const links = directionLinks({ name: "라비앙", address: "서울 강남구 테헤란로 1" });
+  assert.match(links.kakao, /map\.kakao\.com\/link\/search\//);
+  assert.match(links.naver, /map\.naver\.com/);
+  assert.equal(links.tmap, null);
 });

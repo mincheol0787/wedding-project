@@ -4,6 +4,7 @@ import Image from "next/image";
 import { ReactNode, useState } from "react";
 import { parseKstDateTime } from "@/lib/time";
 import { KakaoMapEmbed } from "@/components/invitation/shared/kakao-map";
+import { WeddingCalendar } from "@/components/invitation/shared/wedding-calendar";
 import {
   invitationTemplates,
   type InvitationConfig,
@@ -163,6 +164,20 @@ export function InvitationLivePreview({
             );
           }
 
+          if (sectionId === "calendar") {
+            const weddingDate = parseKstDateTime(eventDate);
+            if (!config.visibility.calendar || !weddingDate) {
+              return null;
+            }
+
+            return wrapPreviewSection(
+              sectionId,
+              <section className="border-t border-[#edf0eb] px-5 py-5" key={sectionId}>
+                <WeddingCalendar compact date={weddingDate} />
+              </section>
+            );
+          }
+
           if (sectionId === "gallery" && previewGallery.length) {
             if (!config.visibility.gallery) {
               return null;
@@ -190,7 +205,7 @@ export function InvitationLivePreview({
                         alt={item.alt ?? item.fileName}
                         className="object-cover"
                         fill
-                        src={item.src}
+                        src={item.thumbSrc ?? item.src}
                         unoptimized
                       />
                     </div>
