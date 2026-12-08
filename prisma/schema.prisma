@@ -330,6 +330,7 @@ model InvitationProject {
   coverAsset          MediaAsset?       @relation("InvitationCoverAsset", fields: [coverAssetId], references: [id], onDelete: SetNull)
   rsvps               RSVP[]
   guestbookEntries    Guestbook[]
+  slugAliases         InvitationSlugAlias[]
 
   createdAt           DateTime          @default(now())
   updatedAt           DateTime          @updatedAt
@@ -478,6 +479,18 @@ model RSVP {
   @@index([invitationProjectId, attendance])
   @@index([createdAt])
   @@index([deletedAt])
+}
+
+// 공개 주소를 바꾼 뒤에도 예전 주소로 들어온 하객을 새 주소로 보낸다.
+model InvitationSlugAlias {
+  slug                String            @id
+  invitationProjectId String
+
+  invitationProject   InvitationProject @relation(fields: [invitationProjectId], references: [id], onDelete: Cascade)
+
+  createdAt           DateTime          @default(now())
+
+  @@index([invitationProjectId])
 }
 
 model Guestbook {

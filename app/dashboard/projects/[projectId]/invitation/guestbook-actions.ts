@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { findOwnedInvitation } from "@/server/invitations/access";
 
 const guestbookVisibilitySchema = z.object({
   entryId: z.string().min(1),
@@ -92,32 +93,4 @@ export async function deleteGuestbookEntryAction(
   revalidatePath(`/i/${project.invitationProject.publicSlug}`);
 
   return result.count ? { message: "방명록 메시지를 삭제했습니다." } : { error: "이미 삭제된 메시지입니다." };
-}
-
-async function findOwnedInvitation(projectId: string, userId: string) {
-  return prisma.weddingProject.findFirst({
-    where: {
-      id: projectId,
-      deletedAt: null,
-      OR: [
-        { ownerId: userId },
-        {
-          members: {
-            some: {
-              userId: userId,
-              deletedAt: null
-            }
-          }
-        }
-      ]
-    },
-    select: {
-      invitationProject: {
-        select: {
-          id: true,
-          publicSlug: true
-        }
-      }
-    }
-  });
 }

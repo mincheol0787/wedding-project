@@ -4,6 +4,7 @@ import { guestbookPasswordError, sameGuestPhone } from "../lib/invitation/guest"
 import { calendarStamp, directionLinks, googleCalendarUrl } from "../lib/invitation/links";
 import { GALLERY_MAX, assertGallery, cleanBgmUrl, nextPublishState, removedUploadUrls } from "../lib/invitation/publish";
 import { createScheduleSchema } from "../lib/project/schedule";
+import { createPublicSlug, publicSlugError } from "../lib/slug";
 import { shareCard } from "../lib/invitation/share";
 import { dDayLabel, weddingCalendarMonth } from "../lib/invitation/calendar";
 import { createDefaultInvitationConfig, normalizeSectionOrder } from "../lib/invitation/types";
@@ -158,4 +159,15 @@ test("directions still work with only an address", () => {
   assert.match(links.kakao, /map\.kakao\.com\/link\/search\//);
   assert.match(links.naver, /map\.naver\.com/);
   assert.equal(links.tmap, null);
+});
+
+test("public addresses are short ascii and validated", () => {
+  const slug = createPublicSlug();
+  assert.match(slug, /^[a-z0-9]{8}$/);
+  assert.equal(publicSlugError(slug), null);
+  assert.equal(publicSlugError("minsu-jieun-0515"), null);
+  assert.ok(publicSlugError("민수"));
+  assert.ok(publicSlugError("ab"));
+  assert.ok(publicSlugError("-abc"));
+  assert.ok(publicSlugError("sample"));
 });

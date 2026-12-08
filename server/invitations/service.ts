@@ -199,7 +199,7 @@ export async function getInvitationResponseDashboard(userId: string, projectId: 
       orderBy: {
         createdAt: "desc"
       },
-      take: 200,
+      // shortcut: loads every response at once; paginate if a single invitation passes a few thousand.
       select: {
         id: true,
         name: true,
@@ -221,7 +221,6 @@ export async function getInvitationResponseDashboard(userId: string, projectId: 
       orderBy: {
         createdAt: "desc"
       },
-      take: 100,
       select: {
         id: true,
         name: true,

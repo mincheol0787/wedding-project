@@ -50,7 +50,7 @@ export default async function InvitationEditorPage({ params }: InvitationEditorP
               청첩장 내용을 다듬는 곳
             </h1>
             <p className="mt-4 max-w-3xl text-base leading-7 text-ink/62">
-              왼쪽에서는 실제 화면을 확인하고, 오른쪽에서는 문구와 사진, 장소, 화면 순서를 수정합니다.
+              미리보기로 실제 화면을 확인하면서 문구와 사진, 장소, 화면 순서를 수정합니다.
             </p>
           </div>
           <div className="rounded-md border border-ink/10 bg-[#f8faf8] px-5 py-4 text-sm text-ink/65">
@@ -63,6 +63,7 @@ export default async function InvitationEditorPage({ params }: InvitationEditorP
         <InvitationEditor
           defaults={{
             status: invitation.status,
+            publicSlug: invitation.publicSlug,
             title: invitation.title,
             groomName: project.groomName,
             brideName: project.brideName,

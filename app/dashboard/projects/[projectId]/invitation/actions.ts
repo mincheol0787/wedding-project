@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { publicSlugError } from "@/lib/slug";
 import { assertGallery, cleanBgmUrl, nextPublishState, removedUploadUrls } from "@/lib/invitation/publish";
 import { parseKstDateTime } from "@/lib/time";
 import { invitationConfigSchema, invitationGalleryItemSchema, parseInvitationGallery } from "@/lib/invitation/types";
@@ -31,6 +32,7 @@ const invitationFormSchema = z.object({
   mapLng: z.string().optional(),
   galleryJson: z.string().default("[]"),
   configJson: z.string().default("{}"),
+  publicSlug: z.string().max(60).optional(),
   intent: z.enum(["save", "publish", "unpublish"], { message: "저장 방식을 다시 선택해 주세요." })
 });
 
@@ -70,6 +72,7 @@ export async function saveInvitationAction(
     mapLng: formData.get("mapLng")?.toString(),
     galleryJson: formData.get("galleryJson")?.toString(),
     configJson: formData.get("configJson")?.toString(),
+    publicSlug: formData.get("publicSlug")?.toString(),
     intent: formData.get("intent")
   });
 
@@ -137,6 +140,37 @@ export async function saveInvitationAction(
     return bgm;
   }
 
+  const oldSlug = project.invitationProject.publicSlug;
+  const publicSlug = parsed.data.publicSlug?.trim().toLowerCase() || oldSlug;
+
+  if (publicSlug !== oldSlug) {
+    const slugError = publicSlugError(publicSlug);
+    if (slugError) {
+      return { error: slugError };
+    }
+
+    const taken =
+      (await prisma.invitationProject.findUnique({ where: { publicSlug }, select: { id: true } })) ??
+      (await prisma.invitationSlugAlias.findFirst({
+        where: { slug: publicSlug, invitationProjectId: { not: project.invitationProject.id } },
+        select: { slug: true }
+      }));
+    if (taken) {
+      return { error: "이미 사용 중인 주소입니다. 다른 주소를 입력해 주세요." };
+    }
+
+    // 예전 주소는 별칭으로 남겨 이미 보낸 링크가 계속 열리게 한다.
+    await prisma.$transaction([
+      prisma.invitationSlugAlias.deleteMany({ where: { slug: publicSlug } }),
+      prisma.invitationSlugAlias.upsert({
+        where: { slug: oldSlug },
+        create: { slug: oldSlug, invitationProjectId: project.invitationProject.id },
+        update: {}
+      }),
+      prisma.invitationProject.update({ where: { id: project.invitationProject.id }, data: { publicSlug } })
+    ]);
+  }
+
   const publishState = nextPublishState(project.invitationProject, parsed.data.intent);
   const eventDate = parsed.data.eventDate ? parseKstDateTime(parsed.data.eventDate) : null;
 
@@ -178,7 +212,8 @@ export async function saveInvitationAction(
   revalidatePath(`/dashboard/projects/${projectId}`);
   revalidatePath(`/dashboard/projects/${projectId}/invitation`);
   revalidatePath(`/dashboard/projects/${projectId}/invitation/preview`);
-  revalidatePath(`/i/${project.invitationProject.publicSlug}`);
+  revalidatePath(`/i/${oldSlug}`);
+  revalidatePath(`/i/${publicSlug}`);
 
   return {
     message: {

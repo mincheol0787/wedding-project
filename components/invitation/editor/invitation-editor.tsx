@@ -21,7 +21,8 @@ import {
   type InvitationSectionId,
   type InvitationTemplateId
 } from "@/lib/invitation/types";
-import { GALLERY_MAX, type InvitationSaveIntent } from "@/lib/invitation/publish";
+import { upload } from "@vercel/blob/client";
+import { BGM_MAX_BYTES, GALLERY_MAX, type InvitationSaveIntent } from "@/lib/invitation/publish";
 import { createId } from "@/lib/video/editor-state";
 
 type PlaceSearchResult = {
@@ -41,6 +42,7 @@ type InvitationEditorProps = {
   publicUrl: string | null;
   defaults: {
     status: "DRAFT" | "PUBLISHED" | "UNPUBLISHED" | "ARCHIVED";
+    publicSlug: string;
     title: string;
     groomName: string;
     brideName: string;
@@ -85,6 +87,7 @@ export function InvitationEditor({
   defaults
 }: InvitationEditorProps) {
   const [form, setForm] = useState({
+    publicSlug: defaults.publicSlug,
     title: defaults.title,
     groomName: defaults.groomName,
     brideName: defaults.brideName,
@@ -118,6 +121,34 @@ export function InvitationEditor({
   const [placeResults, setPlaceResults] = useState<PlaceSearchResult[]>([]);
   const [placeSearchError, setPlaceSearchError] = useState<string>();
   const [galleryError, setGalleryError] = useState<string>();
+  const [bgmStatus, setBgmStatus] = useState<string>();
+
+  async function handleBgmFile(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (file.type !== "audio/mpeg" && !file.name.toLowerCase().endsWith(".mp3")) {
+      setBgmStatus("mp3 파일만 올릴 수 있습니다.");
+      return;
+    }
+    if (file.size > BGM_MAX_BYTES) {
+      setBgmStatus("10MB 이하의 mp3 파일을 골라 주세요.");
+      return;
+    }
+    setBgmStatus("uploading");
+    try {
+      const blob = await upload(`bgm/${file.name}`, file, {
+        access: "public",
+        contentType: "audio/mpeg",
+        handleUploadUrl: "/api/uploads/audio"
+      });
+      setConfig((current) => ({ ...current, bgmUrl: blob.url }));
+      setBgmStatus("음원을 올렸습니다. 저장하면 청첩장에 반영됩니다.");
+    } catch (error) {
+      console.error(error);
+      setBgmStatus("음원을 올리지 못했습니다. 잠시 후 다시 시도하거나 https 주소를 직접 넣어 주세요.");
+    }
+  }
   const [isSearchingPlaces, setIsSearchingPlaces] = useState(false);
   const [submitIntent, setSubmitIntent] = useState<InvitationSaveIntent>("save");
   const [draggingSectionId, setDraggingSectionId] = useState<InvitationSectionId | null>(null);
@@ -125,6 +156,7 @@ export function InvitationEditor({
   const [future, setFuture] = useState<InvitationEditorSnapshot[]>([]);
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
   const previewScrollRef = useRef<HTMLDivElement | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
   const lastSnapshotRef = useRef<string | null>(null);
   const isRestoringSnapshotRef = useRef(false);
 
@@ -143,7 +175,6 @@ export function InvitationEditor({
       }),
     [config, placeQuery]
   );
-  const draftStorageKey = useMemo(() => `mcpage:invitation-draft:${projectId}`, [projectId]);
   const currentSnapshot = useMemo<InvitationEditorSnapshot>(
     () => ({
       form,
@@ -197,21 +228,48 @@ export function InvitationEditor({
     return () => window.clearTimeout(timer);
   }, [currentSnapshot]);
 
+  const serializedSnapshot = useMemo(() => JSON.stringify(currentSnapshot), [currentSnapshot]);
+  const [savedSnapshot, setSavedSnapshot] = useState(serializedSnapshot);
+  const submittedSnapshotRef = useRef(serializedSnapshot);
+  const isDirty = serializedSnapshot !== savedSnapshot;
+  const canAutoSave = !publicUrl && Boolean(form.title.trim() && form.groomName.trim() && form.brideName.trim());
+
+  // 서버가 저장을 끝내면 그 시점의 내용을 저장본으로 기록한다.
   useEffect(() => {
+    if (state.message && !state.error) {
+      setSavedSnapshot(submittedSnapshotRef.current);
+      setLastSavedAt(new Date());
+    }
+  }, [state]);
+
+  // 공개 전 청첩장만 자동저장한다. 공개 중에는 고치는 도중의 글이 하객에게 바로 보이면 안 된다.
+  useEffect(() => {
+    // 같은 내용으로 이미 실패했다면 고칠 때까지 다시 보내지 않는다.
+    const failedSameContent = Boolean(state.error) && serializedSnapshot === submittedSnapshotRef.current;
+    if (!isDirty || pending || !canAutoSave || failedSameContent) {
+      return;
+    }
+
     const timer = window.setTimeout(() => {
-      const savedAt = new Date();
-      window.localStorage.setItem(
-        draftStorageKey,
-        JSON.stringify({
-          ...currentSnapshot,
-          savedAt: savedAt.toISOString()
-        })
-      );
-      setLastSavedAt(savedAt);
-    }, 900);
+      const saveButton = formRef.current?.querySelector<HTMLButtonElement>('button[value="save"]');
+      if (saveButton) {
+        setSubmitIntent("save");
+        formRef.current?.requestSubmit(saveButton);
+      }
+    }, 3000);
 
     return () => window.clearTimeout(timer);
-  }, [currentSnapshot, draftStorageKey]);
+  }, [canAutoSave, isDirty, pending, serializedSnapshot, state.error]);
+
+  useEffect(() => {
+    if (!isDirty) {
+      return;
+    }
+
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isDirty]);
 
   async function handleGalleryUpload(files: FileList | null) {
     if (!files?.length) {
@@ -587,12 +645,17 @@ export function InvitationEditor({
 
   return (
     <form
-      action={formAction}
+      action={(formData) => {
+        submittedSnapshotRef.current = serializedSnapshot;
+        formAction(formData);
+      }}
+      ref={formRef}
       className="grid gap-6 pb-40 lg:grid-cols-[minmax(340px,4fr)_minmax(0,6fr)] lg:items-start lg:pb-48 xl:gap-8"
     >
       <input name="galleryJson" type="hidden" value={galleryJson} />
       <input name="configJson" type="hidden" value={configJson} />
       <input name="title" type="hidden" value={form.title} />
+      <input name="publicSlug" type="hidden" value={form.publicSlug} />
       <input name="groomName" type="hidden" value={form.groomName} />
       <input name="brideName" type="hidden" value={form.brideName} />
       <input name="groomFatherName" type="hidden" value={form.groomFatherName} />
@@ -650,7 +713,7 @@ export function InvitationEditor({
           <div className="mt-2 flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
             <div>
               <h2 className="text-2xl font-semibold text-ink">청첩장 내용 수정</h2>
-              <p className="mt-1 text-sm text-ink/55">수정한 내용은 왼쪽 미리보기에 바로 반영됩니다.</p>
+              <p className="mt-1 text-sm text-ink/55">수정한 내용은 미리보기에 바로 반영됩니다.</p>
             </div>
             <span className="w-fit rounded-md bg-[#f4f7f2] px-3 py-2 text-xs font-medium text-ink/60">
               {config.sectionOrder.length}개 화면 구성 중
@@ -667,7 +730,7 @@ export function InvitationEditor({
               <p className="text-sm font-semibold uppercase tracking-[0.18em] text-rose">Design</p>
               <h2 className="mt-2 text-2xl font-semibold text-ink">템플릿과 폰트</h2>
               <p className="mt-2 text-sm leading-6 text-ink/60">
-                템플릿을 누르는 즉시 왼쪽 미리보기에 반영됩니다. 폰트도 바로 바뀌어요.
+                템플릿을 누르는 즉시 미리보기에 반영됩니다. 폰트도 바로 바뀌어요.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -775,7 +838,7 @@ export function InvitationEditor({
             <p className="text-sm font-semibold uppercase tracking-[0.18em] text-rose">Cover</p>
             <h2 className="mt-2 text-2xl font-semibold text-ink">커버 연출</h2>
             <p className="mt-2 text-sm leading-6 text-ink/60">
-              첫 사진을 중심으로 레터링 위치와 색감을 조정합니다. 왼쪽 미리보기에 바로 반영됩니다.
+              첫 사진을 중심으로 레터링 위치와 색감을 조정합니다. 미리보기에 바로 반영됩니다.
             </p>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
@@ -932,6 +995,21 @@ export function InvitationEditor({
                 value={config.bgmUrl}
               />
             </label>
+            <div className="grid gap-2 text-sm text-ink md:col-span-2">
+              <label className="inline-flex w-fit cursor-pointer items-center rounded-md border border-ink/12 px-4 py-2 font-medium">
+                {bgmStatus === "uploading" ? "음원 올리는 중…" : "mp3 파일 올리기 (10MB 이하)"}
+                <input
+                  accept="audio/mpeg,.mp3"
+                  className="sr-only"
+                  disabled={bgmStatus === "uploading"}
+                  onChange={handleBgmFile}
+                  type="file"
+                />
+              </label>
+              {bgmStatus && bgmStatus !== "uploading" ? (
+                <p className="text-xs text-ink/62" role="status">{bgmStatus}</p>
+              ) : null}
+            </div>
           </div>
         </section>
 
@@ -943,6 +1021,20 @@ export function InvitationEditor({
               비워 두면 이름, 예식 일시·장소, 대표 사진으로 자동으로 만들어집니다. 링크를 직접 붙여 넣어도 같은 카드가 보입니다.
             </p>
           </div>
+          <label className="grid gap-2 text-sm font-medium text-ink">
+            공개 주소
+            <div className="flex min-w-0 items-center rounded-md border border-ink/12 bg-[#fbfcfb] text-sm">
+              <span className="shrink-0 pl-4 text-ink/45">/i/</span>
+              <input
+                autoCapitalize="none"
+                className="min-w-0 flex-1 bg-transparent px-1 py-3 outline-none"
+                onChange={(event) => setForm((current) => ({ ...current, publicSlug: event.target.value.toLowerCase() }))}
+                spellCheck={false}
+                value={form.publicSlug}
+              />
+            </div>
+            <span className="text-xs font-normal text-ink/50">영문 소문자·숫자·하이픈 3~40자. 바꿔도 예전 주소로 들어오면 새 주소로 연결됩니다.</span>
+          </label>
           <Input
             label="공유 제목"
             value={config.share.title}
@@ -1142,7 +1234,7 @@ export function InvitationEditor({
             <p className="text-sm font-semibold uppercase tracking-[0.18em] text-rose">Gallery</p>
             <h2 className="mt-2 text-2xl font-semibold text-ink">사진 표현 방식</h2>
             <p className="mt-2 text-sm leading-6 text-ink/55">
-              선택하면 왼쪽 미리보기와 공개 페이지에 바로 반영됩니다.
+              선택하면 미리보기와 공개 페이지에 바로 반영됩니다.
             </p>
           </div>
           <div className="grid gap-3 md:grid-cols-3">
@@ -1412,6 +1504,8 @@ export function InvitationEditor({
         <EditorUtilityPanel
           canRedo={future.length > 0}
           canUndo={history.length > 0}
+          isDirty={isDirty}
+          isPublished={Boolean(publicUrl)}
           lastSavedAt={lastSavedAt}
           onCopyPublicUrl={copyPublicUrl}
           onRedo={redoEdit}
@@ -1498,6 +1592,8 @@ export function InvitationEditor({
 function EditorUtilityPanel({
   canRedo,
   canUndo,
+  isDirty,
+  isPublished,
   lastSavedAt,
   onCopyPublicUrl,
   onRedo,
@@ -1509,6 +1605,8 @@ function EditorUtilityPanel({
 }: {
   canRedo: boolean;
   canUndo: boolean;
+  isDirty: boolean;
+  isPublished: boolean;
   lastSavedAt: Date | null;
   onCopyPublicUrl: () => void;
   onRedo: () => void;
@@ -1530,9 +1628,13 @@ function EditorUtilityPanel({
           {requiredPreflightReady ? "공개 준비가 거의 끝났어요" : "공개 전 확인이 필요해요"}
         </h3>
         <p className="mt-2 text-sm leading-6 text-ink/55">
-          {lastSavedAt
-            ? `마지막 자동저장 ${formatSavedTime(lastSavedAt)}`
-            : "입력 내용은 잠시 후 자동저장됩니다."}
+          {isDirty
+            ? isPublished
+              ? "저장하지 않은 변경이 있습니다. 공개 중에는 저장을 눌러야 하객 화면에 반영됩니다."
+              : "변경 내용을 곧 자동으로 저장합니다."
+            : lastSavedAt
+              ? `마지막 저장 ${formatSavedTime(lastSavedAt)}`
+              : "저장된 상태입니다."}
         </p>
         <div className="mt-4 grid grid-cols-2 gap-2">
           <button

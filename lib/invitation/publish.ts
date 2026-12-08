@@ -1,4 +1,5 @@
 export const GALLERY_MAX = 60;
+export const BGM_MAX_BYTES = 10 * 1024 * 1024;
 export const GALLERY_SRC_MAX = 450_000;
 
 const gallerySrcPattern = /^(https:\/\/|data:image\/(jpeg|jpg|png|webp);base64,)/i;

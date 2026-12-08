@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { InvitationView, type InvitationViewData } from "@/components/invitation/shared/invitation-view";
 import { AppTopNav } from "@/components/layout/app-top-nav";
@@ -78,6 +79,13 @@ export default async function InvitationPage({ params }: InvitationPageProps) {
   const invitation = await getPublishedInvitationBySlug(slug);
 
   if (!invitation) {
+    const alias = await prisma.invitationSlugAlias.findUnique({
+      where: { slug },
+      select: { invitationProject: { select: { publicSlug: true } } }
+    });
+    if (alias) {
+      permanentRedirect(`/i/${encodeURIComponent(alias.invitationProject.publicSlug)}`);
+    }
     notFound();
   }
 
