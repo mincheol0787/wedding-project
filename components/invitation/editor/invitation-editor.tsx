@@ -864,6 +864,11 @@ export function InvitationEditor({
               onChange={(value) => updateVisibility("greeting", value)}
             />
             <VisibilityToggle
+              checked={config.visibility.calendar}
+              label="달력·D-day"
+              onChange={(value) => updateVisibility("calendar", value)}
+            />
+            <VisibilityToggle
               checked={config.visibility.gallery}
               label="사진 화면"
               onChange={(value) => updateVisibility("gallery", value)}
@@ -1676,6 +1681,8 @@ function getSectionLabel(sectionId: InvitationSectionId) {
   switch (sectionId) {
     case "intro":
       return "소개";
+    case "calendar":
+      return "달력·D-day";
     case "gallery":
       return "사진";
     case "location":

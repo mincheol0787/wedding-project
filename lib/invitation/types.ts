@@ -11,6 +11,7 @@ export type InvitationFontPreset = (typeof invitationFontPresets)[number];
 
 export const invitationSectionIds = [
   "intro",
+  "calendar",
   "gallery",
   "location",
   "contacts",
@@ -120,6 +121,7 @@ export const invitationVisibilitySchema = z.object({
   essentialDate: z.literal(true).default(true),
   essentialVenue: z.literal(true).default(true),
   greeting: z.boolean().default(true),
+  calendar: z.boolean().default(true),
   gallery: z.boolean().default(true),
   location: z.boolean().default(true),
   venueGuide: z.boolean().default(true),
@@ -165,11 +167,11 @@ export type InvitationConfig = z.infer<typeof invitationConfigSchema>;
 export function getDefaultSectionOrder(templateId: InvitationTemplateId): InvitationSectionId[] {
   switch (templateId) {
     case "clean-garden":
-      return ["intro", "location", "contacts", "gallery", "rsvp", "gift", "guestbook"];
+      return ["intro", "calendar", "location", "contacts", "gallery", "rsvp", "gift", "guestbook"];
     case "classic-letter":
-      return ["intro", "gallery", "gift", "location", "contacts", "guestbook", "rsvp"];
+      return ["intro", "calendar", "gallery", "gift", "location", "contacts", "guestbook", "rsvp"];
     default:
-      return ["intro", "gallery", "location", "contacts", "gift", "rsvp", "guestbook"];
+      return ["intro", "calendar", "gallery", "location", "contacts", "gift", "rsvp", "guestbook"];
   }
 }
 
@@ -209,7 +211,11 @@ export function normalizeSectionOrder(
   sectionOrder: InvitationSectionId[] | undefined,
   templateId: InvitationTemplateId
 ) {
-  const preferred = sectionOrder?.length ? sectionOrder : getDefaultSectionOrder(templateId);
+  const preferred = sectionOrder?.length ? sectionOrder.slice() : getDefaultSectionOrder(templateId);
+  // 달력은 나중에 추가된 섹션이라, 예전에 저장된 순서에는 인사말 바로 뒤에 끼워 넣는다.
+  if (!preferred.includes("calendar")) {
+    preferred.splice(preferred.indexOf("intro") + 1, 0, "calendar");
+  }
   const merged = [...preferred, ...getDefaultSectionOrder(templateId), ...invitationSectionIds];
 
   return merged.filter(

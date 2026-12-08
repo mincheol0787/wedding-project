@@ -6,6 +6,7 @@ import { InvitationShare } from "@/components/invitation/public/invitation-share
 import { GuestbookEntryManager, GuestbookForm, RsvpForm } from "@/components/invitation/public/public-forms";
 import { InvitationGallery } from "@/components/invitation/shared/invitation-gallery";
 import { KakaoMapEmbed } from "@/components/invitation/shared/kakao-map";
+import { WeddingCalendar } from "@/components/invitation/shared/wedding-calendar";
 import { directionLinks, googleCalendarUrl } from "@/lib/invitation/links";
 import { shareCard } from "@/lib/invitation/share";
 import {
@@ -354,6 +355,13 @@ function SectionRenderer({
         </SectionShell>
       );
 
+    case "calendar":
+      return invitation.eventDate ? (
+        <SectionShell title="예식일">
+          <WeddingCalendar date={invitation.eventDate} />
+        </SectionShell>
+      ) : null;
+
     case "gallery":
       return (
         <SectionShell description={copy.galleryDescription} title={copy.galleryTitle}>
@@ -605,6 +613,8 @@ function shouldRenderSection(sectionId: InvitationSectionId, invitation: Invitat
   const visibility = invitation.config.visibility;
 
   switch (sectionId) {
+    case "calendar":
+      return visibility.calendar && Boolean(invitation.eventDate);
     case "gallery":
       return visibility.gallery && invitation.gallery.length > 0;
     case "gift":
@@ -644,6 +654,8 @@ function getSectionLabel(sectionId: InvitationSectionId) {
   switch (sectionId) {
     case "intro":
       return "인사말";
+    case "calendar":
+      return "달력·D-day";
     case "gallery":
       return "사진 갤러리";
     case "location":

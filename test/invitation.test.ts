@@ -5,7 +5,8 @@ import { calendarStamp, directionLinks, googleCalendarUrl } from "../lib/invitat
 import { GALLERY_MAX, assertGallery, cleanBgmUrl, nextPublishState, removedUploadUrls } from "../lib/invitation/publish";
 import { createScheduleSchema } from "../lib/project/schedule";
 import { shareCard } from "../lib/invitation/share";
-import { createDefaultInvitationConfig } from "../lib/invitation/types";
+import { dDayLabel, weddingCalendarMonth } from "../lib/invitation/calendar";
+import { createDefaultInvitationConfig, normalizeSectionOrder } from "../lib/invitation/types";
 import { hashPassword, verifyPassword } from "../server/auth/password";
 
 test("gallery accepts a small jpeg and rejects a huge payload", () => {
@@ -127,4 +128,27 @@ test("share card uses custom values, else names, KST date, venue and the main ph
   assert.deepEqual(shareCard({ ...base, config }), { title: "저희 결혼해요", description: "5월에 만나요", imageUrl: `${blob}a.jpg` });
 
   assert.equal(shareCard({ ...base, config, gallery: [{ id: "a", src: "data:image/jpeg;base64,aa", fileName: "a" }] }).imageUrl, null);
+});
+
+test("wedding calendar and D-day follow Korean time", () => {
+  // 2027-05-15 12:30 KST. Server runs in UTC, where it is still 03:30 the same day.
+  const wedding = new Date("2027-05-15T03:30:00.000Z");
+  const month = weddingCalendarMonth(wedding);
+  assert.deepEqual([month.year, month.month, month.day], [2027, 5, 15]);
+  assert.deepEqual(month.weeks[0], [null, null, null, null, null, null, 1]); // 2027-05-01 is a Saturday
+  assert.equal(month.weeks.flat().filter(Boolean).length, 31);
+
+  // 2027-05-14 23:30 KST is 14:30 UTC: one day left in Korea.
+  assert.equal(dDayLabel(wedding, new Date("2027-05-14T14:30:00.000Z")), "D-1");
+  // 2027-05-15 00:10 KST is 2027-05-14 15:10 UTC: already the wedding day in Korea.
+  assert.equal(dDayLabel(wedding, new Date("2027-05-14T15:10:00.000Z")), "D-DAY");
+  assert.equal(dDayLabel(wedding, new Date("2027-05-17T01:00:00.000Z")), "D+2");
+  // Late-night wedding: 2027-05-15 23:00 KST is 14:00 UTC on the 15th, calendar still shows the 15th.
+  assert.equal(weddingCalendarMonth(new Date("2027-05-15T14:00:00.000Z")).day, 15);
+});
+
+test("older saved section orders get the calendar right after the greeting", () => {
+  const order = normalizeSectionOrder(["intro", "gallery", "location", "contacts", "gift", "rsvp", "guestbook"], "soft-rose");
+  assert.deepEqual(order.slice(0, 3), ["intro", "calendar", "gallery"]);
+  assert.equal(order.filter((id) => id === "calendar").length, 1);
 });
