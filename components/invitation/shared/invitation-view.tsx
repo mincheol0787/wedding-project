@@ -17,7 +17,8 @@ import { shareCard } from "@/lib/invitation/share";
 import {
   type InvitationConfig,
   type InvitationGalleryItem,
-  type InvitationSectionId
+  type InvitationSectionId,
+  youtubeVideoId
 } from "@/lib/invitation/types";
 
 export type InvitationViewData = {
@@ -453,6 +454,56 @@ function SectionRenderer({
         </SectionShell>
       );
 
+    case "timeline":
+      return (
+        <SectionShell title="우리의 이야기">
+          <ol className="relative grid gap-5 border-l border-rose/25 pl-5">
+            {filledTimeline(invitation).map((item) => (
+              <li className="relative" key={item.id}>
+                <span aria-hidden className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full bg-rose/60" />
+                {item.date ? <p className="text-xs font-semibold tracking-[0.12em] text-rose">{item.date}</p> : null}
+                {item.title ? <h3 className="mt-1 text-sm font-semibold text-ink">{item.title}</h3> : null}
+                {item.body ? <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-ink/68">{item.body}</p> : null}
+              </li>
+            ))}
+          </ol>
+        </SectionShell>
+      );
+
+    case "interview":
+      return (
+        <SectionShell title="두 사람의 인터뷰">
+          <div className="grid gap-3">
+            {filledInterviews(invitation).map((item) => (
+              <article className="rounded-md bg-[#faf6f1] p-4" key={item.id}>
+                <h3 className="text-sm font-semibold text-ink">Q. {item.question}</h3>
+                {item.answer ? (
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-ink/68">{item.answer}</p>
+                ) : null}
+              </article>
+            ))}
+          </div>
+        </SectionShell>
+      );
+
+    case "video": {
+      const videoId = youtubeVideoId(invitation.config.videoUrl);
+      return videoId ? (
+        <SectionShell title="영상">
+          <div className="aspect-video overflow-hidden rounded-md bg-ink/5">
+            <iframe
+              allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+              className="h-full w-full"
+              loading="lazy"
+              src={`https://www.youtube-nocookie.com/embed/${videoId}`}
+              title="웨딩 영상"
+            />
+          </div>
+        </SectionShell>
+      ) : null;
+    }
+
     case "notice":
       return (
         <SectionShell title="안내 사항">
@@ -767,6 +818,12 @@ function shouldRenderSection(sectionId: InvitationSectionId, invitation: Invitat
       );
     case "notice":
       return visibility.notice && invitation.config.notices.some((notice) => notice.title.trim() || notice.body.trim());
+    case "timeline":
+      return filledTimeline(invitation).length > 0;
+    case "interview":
+      return filledInterviews(invitation).length > 0;
+    case "video":
+      return Boolean(youtubeVideoId(invitation.config.videoUrl));
     case "contacts":
       return visibility.contacts && Boolean(invitation.contactPhoneGroom || invitation.contactPhoneBride);
     case "intro":
@@ -774,6 +831,14 @@ function shouldRenderSection(sectionId: InvitationSectionId, invitation: Invitat
     default:
       return false;
   }
+}
+
+function filledTimeline(invitation: InvitationViewData) {
+  return invitation.config.timeline.filter((item) => item.date.trim() || item.title.trim() || item.body.trim());
+}
+
+function filledInterviews(invitation: InvitationViewData) {
+  return invitation.config.interviews.filter((item) => item.question.trim());
 }
 
 // 편집기에서 '계좌 추가'만 누르고 비워 둔 칸은 하객에게 보이지 않게 한다.
@@ -801,6 +866,12 @@ function getSectionLabel(sectionId: InvitationSectionId) {
       return "사진 갤러리";
     case "location":
       return "오시는 길";
+    case "timeline":
+      return "우리의 이야기";
+    case "interview":
+      return "인터뷰";
+    case "video":
+      return "영상";
     case "notice":
       return "안내 사항";
     case "contacts":

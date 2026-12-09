@@ -2,11 +2,13 @@
 
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { clientKey, guestbookPasswordError, sameGuestPhone } from "@/lib/invitation/guest";
 import { PROFANITY_ERROR, hasProfanity } from "@/lib/invitation/profanity";
 import { hashPassword, verifyPassword } from "@/server/auth/password";
 import { isUnlocked, rememberUnlock } from "@/server/invitations/lock";
+import { notifyNewRsvp } from "@/server/invitations/notify";
 import { z } from "zod";
 
 const rsvpSchema = z.object({
@@ -132,6 +134,8 @@ export async function submitRsvpAction(
         ...data
       }
     });
+    // 수정은 알리지 않고 새 응답만 알린다. 메일은 하객 응답을 기다리게 하지 않도록 응답 후에 보낸다.
+    after(() => notifyNewRsvp(invitation.id, data).catch((error) => console.error("rsvp notify failed", error)));
   }
 
   revalidatePath(`/i/${slug}`);

@@ -8,17 +8,22 @@ import { createScheduleSchema } from "../lib/project/schedule";
 import { createPublicSlug, publicSlugError } from "../lib/slug";
 import { shareCard } from "../lib/invitation/share";
 import { dDayLabel, weddingCalendarMonth } from "../lib/invitation/calendar";
-import { createDefaultInvitationConfig, invitationConfigSchema, normalizeSectionOrder, parseInvitationConfig } from "../lib/invitation/types";
+import { createDefaultInvitationConfig, invitationConfigSchema, normalizeSectionOrder, parseInvitationConfig, youtubeVideoId } from "../lib/invitation/types";
 import { hasProfanity } from "../lib/invitation/profanity";
 import { lockPasswordError, lockToken, lockTokenMatches } from "../lib/invitation/lock";
 import { recentVisits } from "../lib/invitation/visits";
 import { hashPassword, verifyPassword } from "../server/auth/password";
+import { oauthEmail } from "../server/auth/oauth-user";
+import { deliverableEmails } from "../server/mail";
+import { hashResetToken } from "../server/auth/password-reset";
 import { applyShareLink, parseShareLinkOverrides } from "../lib/invitation/share-links";
 import { parseLedgerCsv, planLedgerImport } from "../lib/invitation/ledger-import";
 import { ledgerSummary } from "../lib/invitation/ledger";
 import { guaranteeEstimate, parseGuaranteeSettings, rsvpCounts } from "../lib/invitation/guarantee";
 import { countdownParts, isAfterWedding } from "../lib/invitation/calendar";
 import { thanksConfig } from "../lib/invitation/thanks";
+import { createInviteToken, safeCallbackUrl } from "../lib/project/invite";
+import { GUEST_PHOTO_MAX, GUEST_PHOTO_MAX_BYTES, guestPhotoError } from "../lib/invitation/guest-photos";
 
 test("gallery accepts a small jpeg and rejects a huge payload", () => {
   assert.equal(assertGallery([{ src: "data:image/jpeg;base64,aaaa" }]).ok, true);
@@ -341,4 +346,52 @@ test("calendar file carries UID and DTSTAMP", () => {
   const ics = icsEvent({ uid: "inv1", title: "결혼식", start: new Date("2027-04-24T04:00:00Z") });
   assert.match(ics, /UID:inv1@mcpage/);
   assert.match(ics, /DTSTAMP:\d{8}T\d{6}Z/);
+});
+
+test("login callback stays on this site", () => {
+  assert.equal(safeCallbackUrl("/join/abc"), "/join/abc");
+  assert.equal(safeCallbackUrl("https://evil.example"), "/dashboard");
+  assert.equal(safeCallbackUrl("//evil.example"), "/dashboard");
+  assert.equal(safeCallbackUrl("/\\evil.example"), "/dashboard");
+  assert.equal(safeCallbackUrl(undefined), "/dashboard");
+  assert.notEqual(createInviteToken(), createInviteToken());
+  assert.ok(createInviteToken().length >= 24);
+});
+
+test("youtube links become a video id and other sites are refused", () => {
+  assert.equal(youtubeVideoId("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10"), "dQw4w9WgXcQ");
+  assert.equal(youtubeVideoId("https://youtu.be/dQw4w9WgXcQ?si=abc"), "dQw4w9WgXcQ");
+  assert.equal(youtubeVideoId("https://m.youtube.com/shorts/dQw4w9WgXcQ"), "dQw4w9WgXcQ");
+  assert.equal(youtubeVideoId("https://vimeo.com/123"), null);
+  assert.equal(youtubeVideoId("https://evil.example/watch?v=dQw4w9WgXcQ"), null);
+  assert.equal(youtubeVideoId("not a url"), null);
+});
+
+test("older saved orders get the story sections right after the gallery", () => {
+  const order = normalizeSectionOrder(["intro", "calendar", "gallery", "location", "notice", "contacts", "gift", "rsvp", "guestbook"], "soft-rose");
+  assert.deepEqual(order.slice(2, 6), ["gallery", "timeline", "interview", "video"]);
+  assert.equal(new Set(order).size, order.length);
+  assert.equal(parseInvitationConfig({}).timeline.length, 0);
+  assert.equal(invitationConfigSchema.safeParse({ interviews: Array.from({ length: 9 }, (_, i) => ({ id: `${i}`, question: "q", answer: "" })) }).success, false);
+});
+
+test("guest photo uploads only take small jpegs and stop at the cap", () => {
+  assert.equal(guestPhotoError({ type: "image/jpeg", size: 500_000 }, 0), null);
+  assert.ok(guestPhotoError({ type: "image/png", size: 500_000 }, 0));
+  assert.ok(guestPhotoError({ type: "image/jpeg", size: GUEST_PHOTO_MAX_BYTES + 1 }, 0));
+  assert.ok(guestPhotoError({ type: "image/jpeg", size: 1000 }, GUEST_PHOTO_MAX));
+  assert.equal(parseInvitationConfig({}).guestPhotos, false);
+});
+
+test("kakao users without a free email get a private placeholder", () => {
+  const profile = { provider: "kakao", providerAccountId: "123", email: "a@b.com" };
+  assert.equal(oauthEmail(profile, false), "a@b.com");
+  assert.equal(oauthEmail(profile, true), "kakao-123@users.noreply.mcpage.kro.kr");
+  assert.equal(oauthEmail({ provider: "kakao", providerAccountId: "9" }, false), "kakao-9@users.noreply.mcpage.kro.kr");
+});
+
+test("mail skips placeholder addresses and reset tokens are stored hashed", () => {
+  assert.deepEqual(deliverableEmails(["a@b.com", "kakao-1@users.noreply.mcpage.kro.kr", "a@b.com"]), ["a@b.com"]);
+  assert.equal(hashResetToken("abc"), hashResetToken("abc"));
+  assert.notEqual(hashResetToken("abc"), "abc");
 });

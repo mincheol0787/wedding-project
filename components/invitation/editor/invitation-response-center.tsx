@@ -246,6 +246,12 @@ export function InvitationResponseCenter({ data, projectId }: InvitationResponse
           >
             보증인원
           </a>
+          <a
+            className="rounded-md border border-ink/15 px-4 py-3 text-sm font-medium text-ink"
+            href={`/dashboard/projects/${projectId}/invitation/photos`}
+          >
+            하객 사진
+          </a>
         <button
             className="rounded-md bg-ink px-4 py-3 text-sm font-medium text-white transition hover:bg-ink/88 disabled:cursor-not-allowed disabled:opacity-45"
             disabled={data.rsvps.length === 0}
