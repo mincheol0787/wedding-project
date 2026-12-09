@@ -173,7 +173,8 @@ export async function getInvitationResponseDashboard(userId: string, projectId: 
     }),
     prisma.rSVP.groupBy({
       by: ["side"],
-      where: rsvpWhere,
+      // 측별 인원은 위 '참석 예정 인원'과 같은 기준(참석 응답만)으로 센다.
+      where: { ...rsvpWhere, attendance: "ATTENDING" },
       _count: {
         _all: true
       },

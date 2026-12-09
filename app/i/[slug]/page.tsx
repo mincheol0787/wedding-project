@@ -31,7 +31,8 @@ export async function generateMetadata({ params }: InvitationPageProps): Promise
   if (!invitation) {
     return { title: "청첩장을 찾을 수 없습니다", robots: { index: false, follow: false } };
   }
-  if (invitation.accessPasswordHash) {
+  // 공유 미리보기(쿠키 없음)에는 계속 가리고, 이 기기에서 연 뒤에는 탭 제목을 원래대로 보인다.
+  if (invitation.accessPasswordHash && !(await isUnlocked(invitation))) {
     return invitationMetadata("비공개 청첩장", "비밀번호를 받은 분만 볼 수 있어요.", slug);
   }
 

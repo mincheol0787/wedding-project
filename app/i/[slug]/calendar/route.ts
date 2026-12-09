@@ -15,6 +15,7 @@ export async function GET(
   }
 
   const body = icsEvent({
+    uid: invitation.id,
     title: `${invitation.weddingProject.groomName} · ${invitation.weddingProject.brideName} 결혼식`,
     start,
     location: [invitation.venueName, invitation.venueAddress].filter(Boolean).join(" "),

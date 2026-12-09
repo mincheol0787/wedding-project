@@ -44,6 +44,7 @@ export function calendarStamp(date: Date) {
 }
 
 export function icsEvent(input: {
+  uid: string;
   title: string;
   start: Date;
   location?: string | null;
@@ -55,6 +56,8 @@ export function icsEvent(input: {
     "VERSION:2.0",
     "PRODID:-//MC Page//Wedding//KO",
     "BEGIN:VEVENT",
+    `UID:${input.uid}@mcpage`,
+    `DTSTAMP:${calendarStamp(new Date())}`,
     `DTSTART:${calendarStamp(input.start)}`,
     `DTEND:${calendarStamp(end)}`,
     `SUMMARY:${escapeIcs(input.title)}`,

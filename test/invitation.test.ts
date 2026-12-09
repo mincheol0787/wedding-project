@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { guestbookPasswordError, sameGuestPhone } from "../lib/invitation/guest";
-import { calendarStamp, directionLinks, googleCalendarUrl } from "../lib/invitation/links";
+import { calendarStamp, directionLinks, googleCalendarUrl, icsEvent } from "../lib/invitation/links";
+import { readableHeroColor } from "../lib/invitation/hero-color";
 import { GALLERY_MAX, assertGallery, cleanBgmUrl, nextPublishState, removedUploadUrls } from "../lib/invitation/publish";
 import { createScheduleSchema } from "../lib/project/schedule";
 import { createPublicSlug, publicSlugError } from "../lib/slug";
@@ -328,4 +329,16 @@ test("recent visits fill missing Korean days with zero", () => {
 
 test("shuttle question is off for older configs", () => {
   assert.equal(parseInvitationConfig({}).rsvpShuttle, false);
+});
+
+test("hero text stays readable without a cover photo", () => {
+  assert.equal(readableHeroColor("#fff0d0", false, "#242424"), "#242424");
+  assert.equal(readableHeroColor("#fff0d0", true, "#242424"), "#fff0d0");
+  assert.equal(readableHeroColor("#7a2e3a", false, "#242424"), "#7a2e3a");
+});
+
+test("calendar file carries UID and DTSTAMP", () => {
+  const ics = icsEvent({ uid: "inv1", title: "결혼식", start: new Date("2027-04-24T04:00:00Z") });
+  assert.match(ics, /UID:inv1@mcpage/);
+  assert.match(ics, /DTSTAMP:\d{8}T\d{6}Z/);
 });

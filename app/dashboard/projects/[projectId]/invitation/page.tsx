@@ -65,7 +65,7 @@ export default async function InvitationEditorPage({ params }: InvitationEditorP
           <div className="rounded-md border border-ink/10 bg-[#f8faf8] px-5 py-4 text-sm text-ink/65">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-rose">Work</p>
             <p className="mt-2 font-medium text-ink">{project.title}</p>
-            <p className="mt-1">청첩장 상태: {invitation.status}</p>
+            <p className="mt-1">청첩장 상태: {invitation.status === "PUBLISHED" ? "공개 중" : "공개 전"}</p>
           </div>
         </header>
 
