@@ -143,9 +143,6 @@ export function InvitationGallery({ saveLabel, gallery, options }: InvitationGal
                 <p className="text-sm font-semibold text-ink">
                   {selectedIndex + 1} / {gallery.length}
                 </p>
-                <p className="mt-1 max-w-[220px] truncate text-xs text-ink/50 sm:max-w-md">
-                  {selected.alt ?? selected.fileName}
-                </p>
               </div>
               <button
                 className="rounded-md border border-ink/10 px-3 py-2 text-sm font-medium text-ink transition hover:bg-[#f7f2ed]"
@@ -186,7 +183,7 @@ export function InvitationGallery({ saveLabel, gallery, options }: InvitationGal
 
             {options.showSaveButton ? (
               <div className="flex items-center justify-between gap-3 border-t border-ink/10 p-4">
-                <p className="truncate text-sm text-ink/58">{selected.alt ?? selected.fileName}</p>
+                <p className="truncate text-sm text-ink/58">{selectedIndex + 1}번째 사진</p>
                 <a
                   className="inline-flex rounded-md border border-ink/15 px-4 py-2 text-sm font-medium text-ink transition hover:bg-[#f7f2ed]"
                   download={selected.fileName}

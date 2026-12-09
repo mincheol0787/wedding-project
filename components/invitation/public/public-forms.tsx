@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import {
   manageGuestbookEntryAction,
   submitGuestbookAction,
@@ -104,6 +104,11 @@ export function RsvpForm({
 
 export function UnlockForm({ slug }: { slug: string }) {
   const [state, formAction, pending] = useActionState(unlockInvitationAction.bind(null, slug), initialState);
+
+  // 화면 갱신만으로는 탭 제목(메타데이터)이 '비공개 청첩장'에 머물러, 연 뒤에는 새로 불러온다.
+  useEffect(() => {
+    if (state.message) window.location.reload();
+  }, [state.message]);
 
   return (
     <form action={formAction} className="grid gap-3">

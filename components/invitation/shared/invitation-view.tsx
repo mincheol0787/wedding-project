@@ -1,3 +1,4 @@
+import { readableHeroColor } from "@/lib/invitation/hero-color";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -288,13 +289,13 @@ function InvitationHero({
       >
         <p
           className="text-[12px] font-semibold uppercase tracking-[0.28em]"
-          style={{ color: invitation.config.design.heroAccentColor }}
+          style={{ color: readableHeroColor(invitation.config.design.heroAccentColor, Boolean(coverImage), "#B76E79") }}
         >
           {copy.heroEyebrow}
         </p>
         <h1
-          className="mt-6 text-5xl font-semibold leading-[0.95]"
-          style={{ color: invitation.config.design.heroTextColor }}
+          className="mt-6 break-keep text-5xl font-semibold leading-[0.95]"
+          style={{ color: readableHeroColor(invitation.config.design.heroTextColor, Boolean(coverImage), "#242424") }}
         >
           {brideFirst ? invitation.brideName : invitation.groomName}
           <span className="mx-3">&</span>
@@ -383,7 +384,7 @@ function SectionRenderer({
           <p className="whitespace-pre-wrap text-center text-base leading-8 text-ink/72">
             {invitation.greeting || copy.heroDescription}
           </p>
-          {invitation.config.declineWreath ? (
+          {invitation.config.declineWreath && !invitation.afterWedding ? (
             <p className="mt-6 text-center text-sm leading-6 text-ink/55">
               화환은 정중히 사양합니다.
             </p>
@@ -431,7 +432,7 @@ function SectionRenderer({
                 {renderVenueGuideRows(venueGuide).map((item) => (
                   <div className="grid gap-1 sm:grid-cols-[72px_1fr] sm:gap-3" key={item.label}>
                     <dt className="font-medium text-ink/50">{item.label}</dt>
-                    <dd className="min-w-0 break-words text-ink/75">{item.value}</dd>
+                    <dd className="min-w-0 whitespace-pre-wrap break-words text-ink/75">{item.value}</dd>
                   </div>
                 ))}
               </dl>
@@ -495,10 +496,10 @@ function SectionRenderer({
       );
 
     case "gift":
-      return invitation.config.bankAccounts.length ? (
+      return filledAccounts(invitation).length ? (
         <SectionShell description={copy.giftDescription} title={copy.giftTitle}>
           <div className="grid gap-3">
-            {invitation.config.bankAccounts.map((account) => (
+            {filledAccounts(invitation).map((account) => (
               <div className="rounded-md border border-ink/10 p-4" key={account.id}>
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -632,7 +633,7 @@ function SectionShell({
   return (
     <section className="min-w-0 border-t border-[#f3ebe5] px-4 py-9 sm:px-6 sm:py-10">
       <div className="mb-6 text-center">
-        <h2 className="text-2xl font-semibold text-ink">{title}</h2>
+        <h2 className="break-keep text-2xl font-semibold text-ink">{title}</h2>
         {description ? <p className="mt-3 text-sm leading-6 text-ink/58">{description}</p> : null}
       </div>
       {children}
@@ -751,7 +752,7 @@ function shouldRenderSection(sectionId: InvitationSectionId, invitation: Invitat
     case "gallery":
       return visibility.gallery && invitation.gallery.length > 0;
     case "gift":
-      return visibility.gift && invitation.config.bankAccounts.length > 0;
+      return visibility.gift && filledAccounts(invitation).length > 0;
     case "rsvp":
       return visibility.rsvp && invitation.rsvpEnabled;
     case "guestbook":
@@ -773,6 +774,11 @@ function shouldRenderSection(sectionId: InvitationSectionId, invitation: Invitat
     default:
       return false;
   }
+}
+
+// 편집기에서 '계좌 추가'만 누르고 비워 둔 칸은 하객에게 보이지 않게 한다.
+function filledAccounts(invitation: InvitationViewData) {
+  return invitation.config.bankAccounts.filter((account) => account.accountNumber.trim());
 }
 
 function renderVenueGuideRows(venueGuide: InvitationConfig["venueGuide"]) {

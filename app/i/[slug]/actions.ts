@@ -46,6 +46,9 @@ export type PublicFormState = {
 
 const WINDOW_MS = 10 * 60 * 1000;
 const WINDOW_MAX = 8;
+const UNLOCK_WINDOW_MS = 10 * 60 * 1000;
+const UNLOCK_CLIENT_MAX = 5;
+const UNLOCK_TOTAL_MAX = 30;
 
 export async function submitRsvpAction(
   slug: string,
@@ -250,9 +253,20 @@ export async function unlockInvitationAction(
     return { error: "청첩장을 찾을 수 없습니다." };
   }
 
-  // shortcut: no attempt counter; bcrypt cost (12) slows guessing, add a Redis counter if abuse shows up.
+  const key = await requestClientKey();
+  const since = new Date(Date.now() - UNLOCK_WINDOW_MS);
+  const [mine, total] = await Promise.all([
+    prisma.invitationUnlockFailure.count({ where: { invitationProjectId: invitation.id, clientKey: key, createdAt: { gte: since } } }),
+    prisma.invitationUnlockFailure.count({ where: { invitationProjectId: invitation.id, createdAt: { gte: since } } })
+  ]);
+  // 기기당 5번, 청첩장 전체 30번을 10분 안에 틀리면 잠시 막아 4자리 비밀번호 대입을 막는다.
+  if (mine >= UNLOCK_CLIENT_MAX || total >= UNLOCK_TOTAL_MAX) {
+    return { error: "비밀번호를 여러 번 틀렸습니다. 10분 뒤에 다시 시도해 주세요." };
+  }
+
   const password = formData.get("password")?.toString() ?? "";
   if (!password || !(await verifyPassword(password, invitation.accessPasswordHash))) {
+    await prisma.invitationUnlockFailure.create({ data: { invitationProjectId: invitation.id, clientKey: key } });
     return { error: "비밀번호가 맞지 않습니다." };
   }
 

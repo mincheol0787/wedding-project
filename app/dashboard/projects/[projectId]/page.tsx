@@ -99,7 +99,9 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
               <dl className="mt-5 grid gap-4 text-sm">
                 <div>
                   <dt className="text-ink/45">상태</dt>
-                  <dd className="mt-1 font-medium text-ink">{project.status}</dd>
+                  <dd className="mt-1 font-medium text-ink">
+                    {project.invitationProject?.status === "PUBLISHED" ? "청첩장 공개 중" : "준비 중"}
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-ink/45">예식 장소</dt>

@@ -340,6 +340,7 @@ model InvitationProject {
   shareLinks          InvitationShareLink[]
   ledgerEntries       GuestLedgerEntry[]
   visits              InvitationVisit[]
+  unlockFailures      InvitationUnlockFailure[]
 
   createdAt           DateTime          @default(now())
   updatedAt           DateTime          @updatedAt
@@ -604,4 +605,16 @@ model InvitationVisit {
   invitationProject   InvitationProject @relation(fields: [invitationProjectId], references: [id], onDelete: Cascade)
 
   @@unique([invitationProjectId, day])
+}
+
+// 잠금 비밀번호를 틀린 기록. 짧은 시간에 너무 많이 틀리면 잠시 막는다.
+model InvitationUnlockFailure {
+  id                  String            @id @default(cuid())
+  invitationProjectId String
+  clientKey           String
+  createdAt           DateTime          @default(now())
+
+  invitationProject   InvitationProject @relation(fields: [invitationProjectId], references: [id], onDelete: Cascade)
+
+  @@index([invitationProjectId, createdAt])
 }

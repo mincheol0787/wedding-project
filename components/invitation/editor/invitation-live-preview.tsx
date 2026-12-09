@@ -1,5 +1,6 @@
 "use client";
 
+import { readableHeroColor } from "@/lib/invitation/hero-color";
 import Image from "next/image";
 import { ReactNode, useState } from "react";
 import { parseKstDateTime } from "@/lib/time";
@@ -125,13 +126,13 @@ export function InvitationLivePreview({
           >
             <p
               className="text-[12px] uppercase tracking-[0.28em]"
-              style={{ color: config.design.heroAccentColor }}
+              style={{ color: readableHeroColor(config.design.heroAccentColor, Boolean(coverImage), "#B76E79") }}
             >
               {config.copy.heroEyebrow}
             </p>
             <h3
               className="mt-4 text-5xl font-semibold leading-[0.95]"
-              style={{ color: config.design.heroTextColor }}
+              style={{ color: readableHeroColor(config.design.heroTextColor, Boolean(coverImage), "#242424") }}
             >
               {groomName || "신랑"}
               <span className="mx-2">&</span>
