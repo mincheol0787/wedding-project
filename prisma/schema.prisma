@@ -182,6 +182,7 @@ model WeddingProject {
   venueName           String?
   venueAddress        String?
   memo                String?       @db.Text
+  inviteToken         String?       @unique
 
   owner               User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   members             ProjectMember[]

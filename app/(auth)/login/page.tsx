@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { AuthForm } from "@/components/auth/auth-form";
 import { AppTopNav } from "@/components/layout/app-top-nav";
+import { safeCallbackUrl } from "@/lib/project/invite";
 
-export default function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ callbackUrl?: string }> }) {
+  const { callbackUrl } = await searchParams;
+
   return (
     <>
       <AppTopNav />
@@ -20,7 +23,7 @@ export default function LoginPage() {
             로그인 후 내 작업을 확인하고, 모바일 청첩장과 예식 준비 일정을 이어서 관리할 수 있어요.
           </p>
         </div>
-        <AuthForm />
+        <AuthForm callbackUrl={safeCallbackUrl(callbackUrl)} />
         </section>
       </main>
     </>

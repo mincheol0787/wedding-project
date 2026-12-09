@@ -19,6 +19,7 @@ import { ledgerSummary } from "../lib/invitation/ledger";
 import { guaranteeEstimate, parseGuaranteeSettings, rsvpCounts } from "../lib/invitation/guarantee";
 import { countdownParts, isAfterWedding } from "../lib/invitation/calendar";
 import { thanksConfig } from "../lib/invitation/thanks";
+import { createInviteToken, safeCallbackUrl } from "../lib/project/invite";
 
 test("gallery accepts a small jpeg and rejects a huge payload", () => {
   assert.equal(assertGallery([{ src: "data:image/jpeg;base64,aaaa" }]).ok, true);
@@ -341,4 +342,14 @@ test("calendar file carries UID and DTSTAMP", () => {
   const ics = icsEvent({ uid: "inv1", title: "결혼식", start: new Date("2027-04-24T04:00:00Z") });
   assert.match(ics, /UID:inv1@mcpage/);
   assert.match(ics, /DTSTAMP:\d{8}T\d{6}Z/);
+});
+
+test("login callback stays on this site", () => {
+  assert.equal(safeCallbackUrl("/join/abc"), "/join/abc");
+  assert.equal(safeCallbackUrl("https://evil.example"), "/dashboard");
+  assert.equal(safeCallbackUrl("//evil.example"), "/dashboard");
+  assert.equal(safeCallbackUrl("/\\evil.example"), "/dashboard");
+  assert.equal(safeCallbackUrl(undefined), "/dashboard");
+  assert.notEqual(createInviteToken(), createInviteToken());
+  assert.ok(createInviteToken().length >= 24);
 });

@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
+import { CollaboratorsPanel } from "@/components/project/collaborators-panel";
 import { SchedulePanel } from "@/components/project/schedule-panel";
+import { env } from "@/lib/env";
+import { getProjectCollaborators } from "@/server/projects/members";
 import { videoProductionFeature } from "@/lib/features";
 import { kstDaysUntil } from "@/lib/time";
 import { getWeddingProjectDetail } from "@/server/projects/service";
@@ -31,7 +34,10 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
 
   const { projectId } = await params;
   const project = await getWeddingProjectDetail(session.user.id, projectId);
-  const guarantee = project?.invitationProject ? await loadGuaranteeSummary(project.invitationProject.id) : null;
+  const [guarantee, collaborators] = await Promise.all([
+    project?.invitationProject ? loadGuaranteeSummary(project.invitationProject.id) : null,
+    project ? getProjectCollaborators(project.id) : []
+  ]);
 
   if (!project) {
     notFound();
@@ -162,6 +168,22 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
                 </Link>
               </div>
             </section>
+
+            <CollaboratorsPanel
+              collaborators={collaborators.map((member) => ({
+                id: member.id,
+                role: member.role,
+                name: member.user.name,
+                email: member.user.email
+              }))}
+              inviteUrl={
+                project.ownerId === session.user.id && project.inviteToken
+                  ? `${env.APP_PUBLIC_URL ?? ""}/join/${project.inviteToken}`
+                  : null
+              }
+              isOwner={project.ownerId === session.user.id}
+              projectId={project.id}
+            />
 
             {guarantee ? (
               <Link

@@ -12,7 +12,7 @@ type ActionState = {
 
 const initialState: ActionState = {};
 
-export function AuthForm() {
+export function AuthForm({ callbackUrl = "/dashboard" }: { callbackUrl?: string }) {
   const [loginError, setLoginError] = useState<string>();
   const [loginPending, startLoginTransition] = useTransition();
   const [registerState, registerFormAction, registerPending] = useActionState(
@@ -37,12 +37,12 @@ export function AuthForm() {
       const result = await signIn("credentials", {
         email,
         password,
-        callbackUrl: "/dashboard",
+        callbackUrl,
         redirect: false
       });
 
       if (result?.ok) {
-        window.location.href = "/dashboard";
+        window.location.href = callbackUrl;
         return;
       }
 
