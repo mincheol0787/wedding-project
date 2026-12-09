@@ -8,7 +8,7 @@ import { createScheduleSchema } from "../lib/project/schedule";
 import { createPublicSlug, publicSlugError } from "../lib/slug";
 import { shareCard } from "../lib/invitation/share";
 import { dDayLabel, weddingCalendarMonth } from "../lib/invitation/calendar";
-import { createDefaultInvitationConfig, invitationConfigSchema, normalizeSectionOrder, parseInvitationConfig } from "../lib/invitation/types";
+import { createDefaultInvitationConfig, invitationConfigSchema, normalizeSectionOrder, parseInvitationConfig, youtubeVideoId } from "../lib/invitation/types";
 import { hasProfanity } from "../lib/invitation/profanity";
 import { lockPasswordError, lockToken, lockTokenMatches } from "../lib/invitation/lock";
 import { recentVisits } from "../lib/invitation/visits";
@@ -352,4 +352,21 @@ test("login callback stays on this site", () => {
   assert.equal(safeCallbackUrl(undefined), "/dashboard");
   assert.notEqual(createInviteToken(), createInviteToken());
   assert.ok(createInviteToken().length >= 24);
+});
+
+test("youtube links become a video id and other sites are refused", () => {
+  assert.equal(youtubeVideoId("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10"), "dQw4w9WgXcQ");
+  assert.equal(youtubeVideoId("https://youtu.be/dQw4w9WgXcQ?si=abc"), "dQw4w9WgXcQ");
+  assert.equal(youtubeVideoId("https://m.youtube.com/shorts/dQw4w9WgXcQ"), "dQw4w9WgXcQ");
+  assert.equal(youtubeVideoId("https://vimeo.com/123"), null);
+  assert.equal(youtubeVideoId("https://evil.example/watch?v=dQw4w9WgXcQ"), null);
+  assert.equal(youtubeVideoId("not a url"), null);
+});
+
+test("older saved orders get the story sections right after the gallery", () => {
+  const order = normalizeSectionOrder(["intro", "calendar", "gallery", "location", "notice", "contacts", "gift", "rsvp", "guestbook"], "soft-rose");
+  assert.deepEqual(order.slice(2, 6), ["gallery", "timeline", "interview", "video"]);
+  assert.equal(new Set(order).size, order.length);
+  assert.equal(parseInvitationConfig({}).timeline.length, 0);
+  assert.equal(invitationConfigSchema.safeParse({ interviews: Array.from({ length: 9 }, (_, i) => ({ id: `${i}`, question: "q", answer: "" })) }).success, false);
 });

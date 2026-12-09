@@ -15,7 +15,12 @@ import {
   invitationFontPresets,
   invitationSectionIds,
   NOTICE_MAX,
+  INTERVIEW_MAX,
+  TIMELINE_MAX,
+  youtubeVideoId,
+  type InvitationInterview,
   type InvitationNotice,
+  type InvitationTimelineItem,
   invitationTemplates,
   type BankAccount,
   type InvitationConfig,
@@ -537,6 +542,20 @@ export function InvitationEditor({
     setConfig((current) => ({
       ...current,
       notices: current.notices.map((item) => (item.id === id ? { ...item, ...patch } : item))
+    }));
+  }
+
+  function updateInterview(id: string, patch: Partial<InvitationInterview>) {
+    setConfig((current) => ({
+      ...current,
+      interviews: current.interviews.map((item) => (item.id === id ? { ...item, ...patch } : item))
+    }));
+  }
+
+  function updateTimeline(id: string, patch: Partial<InvitationTimelineItem>) {
+    setConfig((current) => ({
+      ...current,
+      timeline: current.timeline.map((item) => (item.id === id ? { ...item, ...patch } : item))
     }));
   }
 
@@ -1125,6 +1144,110 @@ export function InvitationEditor({
                 </button>
               ))}
             </div>
+          ) : null}
+        </section>
+
+        <section className="grid gap-4 rounded-md border border-ink/10 bg-white/95 p-5 shadow-[0_18px_60px_rgba(36,36,36,0.05)] sm:p-6" data-preview-target="timeline">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-rose">Our Story</p>
+            <h2 className="mt-2 text-2xl font-semibold text-ink">우리의 이야기</h2>
+            <p className="mt-2 text-sm leading-6 text-ink/62">
+              처음 만난 날, 첫 여행, 프러포즈처럼 두 사람의 순간을 최대 {TIMELINE_MAX}개까지 적어 주세요. 비우면 나오지 않아요.
+            </p>
+          </div>
+          {config.timeline.map((item, index) => (
+            <div className="grid gap-3 rounded-md border border-ink/10 p-4" key={item.id}>
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-semibold text-ink">이야기 {index + 1}</p>
+                <button
+                  className="text-sm text-rose"
+                  onClick={() =>
+                    setConfig((current) => ({ ...current, timeline: current.timeline.filter((entry) => entry.id !== item.id) }))
+                  }
+                  type="button"
+                >
+                  삭제
+                </button>
+              </div>
+              <Input label="날짜 (예: 2019.03)" value={item.date} onChange={(value) => updateTimeline(item.id, { date: value.slice(0, 20) })} />
+              <Input label="제목" value={item.title} onChange={(value) => updateTimeline(item.id, { title: value.slice(0, 40) })} />
+              <Textarea label="내용" value={item.body} onChange={(value) => updateTimeline(item.id, { body: value.slice(0, 300) })} />
+            </div>
+          ))}
+          {config.timeline.length < TIMELINE_MAX ? (
+            <button
+              className="w-fit rounded-md border border-ink/12 px-3 py-2 text-sm text-ink"
+              onClick={() =>
+                setConfig((current) => ({
+                  ...current,
+                  timeline: [...current.timeline, { id: createId("story"), date: "", title: "", body: "" }]
+                }))
+              }
+              type="button"
+            >
+              + 이야기 추가
+            </button>
+          ) : null}
+        </section>
+
+        <section className="grid gap-4 rounded-md border border-ink/10 bg-white/95 p-5 shadow-[0_18px_60px_rgba(36,36,36,0.05)] sm:p-6" data-preview-target="interview">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-rose">Interview</p>
+            <h2 className="mt-2 text-2xl font-semibold text-ink">두 사람의 인터뷰</h2>
+            <p className="mt-2 text-sm leading-6 text-ink/62">질문과 답을 최대 {INTERVIEW_MAX}개까지 넣을 수 있어요. 질문이 비어 있으면 나오지 않아요.</p>
+          </div>
+          {config.interviews.map((item, index) => (
+            <div className="grid gap-3 rounded-md border border-ink/10 p-4" key={item.id}>
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-semibold text-ink">질문 {index + 1}</p>
+                <button
+                  className="text-sm text-rose"
+                  onClick={() =>
+                    setConfig((current) => ({ ...current, interviews: current.interviews.filter((entry) => entry.id !== item.id) }))
+                  }
+                  type="button"
+                >
+                  삭제
+                </button>
+              </div>
+              <Input label="질문" value={item.question} onChange={(value) => updateInterview(item.id, { question: value.slice(0, 100) })} />
+              <Textarea label="답변" value={item.answer} onChange={(value) => updateInterview(item.id, { answer: value.slice(0, 1000) })} />
+            </div>
+          ))}
+          {config.interviews.length < INTERVIEW_MAX ? (
+            <div className="flex flex-wrap gap-2">
+              {["서로의 첫인상은?", "결혼을 결심한 순간은?", "앞으로의 약속", ""].map((question) => (
+                <button
+                  className="rounded-md border border-ink/12 px-3 py-2 text-sm text-ink"
+                  key={question || "blank"}
+                  onClick={() =>
+                    setConfig((current) => ({
+                      ...current,
+                      interviews: [...current.interviews, { id: createId("qa"), question, answer: "" }]
+                    }))
+                  }
+                  type="button"
+                >
+                  + {question || "직접 입력"}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </section>
+
+        <section className="grid gap-4 rounded-md border border-ink/10 bg-white/95 p-5 shadow-[0_18px_60px_rgba(36,36,36,0.05)] sm:p-6" data-preview-target="video">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-rose">Video</p>
+            <h2 className="mt-2 text-2xl font-semibold text-ink">유튜브 영상</h2>
+            <p className="mt-2 text-sm leading-6 text-ink/62">식전 영상이나 웨딩 필름의 유튜브 주소를 넣으면 청첩장 안에서 바로 재생돼요.</p>
+          </div>
+          <Input
+            label="유튜브 주소"
+            value={config.videoUrl}
+            onChange={(value) => setConfig((current) => ({ ...current, videoUrl: value.slice(0, 300) }))}
+          />
+          {config.videoUrl.trim() && !youtubeVideoId(config.videoUrl) ? (
+            <p className="text-sm text-rose" role="alert">유튜브 영상 주소를 확인해 주세요. 예: https://youtu.be/영상아이디</p>
           ) : null}
         </section>
 
@@ -2017,6 +2140,12 @@ function getSectionLabel(sectionId: InvitationSectionId) {
       return "안내 사항";
     case "guestbook":
       return "방명록";
+    case "timeline":
+      return "우리의 이야기";
+    case "interview":
+      return "인터뷰";
+    case "video":
+      return "영상";
     default:
       return sectionId;
   }

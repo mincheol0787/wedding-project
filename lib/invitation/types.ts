@@ -12,11 +12,16 @@ export type InvitationFontPreset = (typeof invitationFontPresets)[number];
 export const invitationFontScales = ["normal", "large", "xlarge"] as const;
 export const invitationEffects = ["none", "petal", "snow"] as const;
 export const NOTICE_MAX = 6;
+export const INTERVIEW_MAX = 8;
+export const TIMELINE_MAX = 10;
 
 export const invitationSectionIds = [
   "intro",
   "calendar",
   "gallery",
+  "timeline",
+  "interview",
+  "video",
   "location",
   "notice",
   "contacts",
@@ -24,6 +29,8 @@ export const invitationSectionIds = [
   "rsvp",
   "guestbook"
 ] as const;
+// 나중에 추가된 이야기 섹션: 예전에 저장된 순서에는 사진 갤러리 바로 뒤에 끼워 넣는다.
+const storySectionIds = ["timeline", "interview", "video"] as const;
 export type InvitationSectionId = (typeof invitationSectionIds)[number];
 
 export const invitationTemplates: Array<{
@@ -153,6 +160,19 @@ export const invitationNoticeSchema = z.object({
   body: z.string().max(500)
 });
 
+export const invitationInterviewSchema = z.object({
+  id: z.string(),
+  question: z.string().max(100),
+  answer: z.string().max(1000)
+});
+
+export const invitationTimelineSchema = z.object({
+  id: z.string(),
+  date: z.string().max(20),
+  title: z.string().max(40),
+  body: z.string().max(300)
+});
+
 // 혼주 고인 표기
 export const invitationDeceasedSchema = z.object({
   groomFather: z.boolean().default(false),
@@ -195,7 +215,10 @@ export const invitationConfigSchema = z.object({
   deceased: invitationDeceasedSchema.default(() => invitationDeceasedSchema.parse({})),
   ending: invitationEndingSchema.default(() => invitationEndingSchema.parse({})),
   rsvpPopup: z.boolean().default(false),
-  rsvpShuttle: z.boolean().default(false)
+  rsvpShuttle: z.boolean().default(false),
+  videoUrl: z.string().max(300).default(""),
+  interviews: z.array(invitationInterviewSchema).max(INTERVIEW_MAX).default([]),
+  timeline: z.array(invitationTimelineSchema).max(TIMELINE_MAX).default([])
 });
 
 export type InvitationGalleryItem = z.infer<typeof invitationGalleryItemSchema>;
@@ -207,16 +230,18 @@ export type InvitationDesign = z.infer<typeof invitationDesignSchema>;
 export type InvitationPlaceSearch = z.infer<typeof invitationPlaceSearchSchema>;
 export type InvitationVisibility = z.infer<typeof invitationVisibilitySchema>;
 export type InvitationNotice = z.infer<typeof invitationNoticeSchema>;
+export type InvitationInterview = z.infer<typeof invitationInterviewSchema>;
+export type InvitationTimelineItem = z.infer<typeof invitationTimelineSchema>;
 export type InvitationConfig = z.infer<typeof invitationConfigSchema>;
 
 export function getDefaultSectionOrder(templateId: InvitationTemplateId): InvitationSectionId[] {
   switch (templateId) {
     case "clean-garden":
-      return ["intro", "calendar", "location", "notice", "contacts", "gallery", "rsvp", "gift", "guestbook"];
+      return ["intro", "calendar", "location", "notice", "contacts", "gallery", "timeline", "interview", "video", "rsvp", "gift", "guestbook"];
     case "classic-letter":
-      return ["intro", "calendar", "gallery", "gift", "location", "notice", "contacts", "guestbook", "rsvp"];
+      return ["intro", "calendar", "gallery", "timeline", "interview", "video", "gift", "location", "notice", "contacts", "guestbook", "rsvp"];
     default:
-      return ["intro", "calendar", "gallery", "location", "notice", "contacts", "gift", "rsvp", "guestbook"];
+      return ["intro", "calendar", "gallery", "timeline", "interview", "video", "location", "notice", "contacts", "gift", "rsvp", "guestbook"];
   }
 }
 
@@ -254,7 +279,10 @@ export function createDefaultInvitationConfig(
     deceased: invitationDeceasedSchema.parse({}),
     ending: invitationEndingSchema.parse({}),
     rsvpPopup: false,
-    rsvpShuttle: false
+    rsvpShuttle: false,
+    videoUrl: "",
+    interviews: [],
+    timeline: []
   };
 }
 
@@ -271,6 +299,11 @@ export function normalizeSectionOrder(
   if (!preferred.includes("notice")) {
     const at = preferred.indexOf("location");
     preferred.splice(at < 0 ? preferred.length : at + 1, 0, "notice");
+  }
+  const missingStory = storySectionIds.filter((id) => !preferred.includes(id));
+  if (missingStory.length) {
+    const at = preferred.indexOf("gallery");
+    preferred.splice(at < 0 ? preferred.length : at + 1, 0, ...missingStory);
   }
   const merged = [...preferred, ...getDefaultSectionOrder(templateId), ...invitationSectionIds];
 
@@ -306,4 +339,20 @@ export function parseInvitationConfig(value: unknown): InvitationConfig {
 
 export function parseInvitationGallery(value: unknown): InvitationGalleryItem[] {
   return z.array(invitationGalleryItemSchema).catch([]).parse(value);
+}
+
+// 유튜브 주소(watch, youtu.be, shorts, embed, live)에서 영상 id만 뽑는다. 다른 사이트 주소는 받지 않는다.
+export function youtubeVideoId(url: string) {
+  try {
+    const parsed = new URL(url.trim());
+    const host = parsed.hostname.replace(/^(www\.|m\.)/, "");
+    let id = "";
+    if (host === "youtu.be") id = parsed.pathname.slice(1);
+    else if (host === "youtube.com" || host === "youtube-nocookie.com") {
+      id = parsed.searchParams.get("v") ?? parsed.pathname.match(/^\/(?:shorts|embed|live)\/([^/]+)/)?.[1] ?? "";
+    }
+    return /^[\w-]{11}$/.test(id) ? id : null;
+  } catch {
+    return null;
+  }
 }
