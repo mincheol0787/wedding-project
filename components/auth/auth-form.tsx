@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useState, useTransition } from "react";
 import { useActionState } from "react";
 import { signIn } from "next-auth/react";
@@ -12,7 +13,15 @@ type ActionState = {
 
 const initialState: ActionState = {};
 
-export function AuthForm({ callbackUrl = "/dashboard" }: { callbackUrl?: string }) {
+export function AuthForm({
+  callbackUrl = "/dashboard",
+  kakaoEnabled = false,
+  resetEnabled = false
+}: {
+  callbackUrl?: string;
+  kakaoEnabled?: boolean;
+  resetEnabled?: boolean;
+}) {
   const [loginError, setLoginError] = useState<string>();
   const [loginPending, startLoginTransition] = useTransition();
   const [registerState, registerFormAction, registerPending] = useActionState(
@@ -91,6 +100,20 @@ export function AuthForm({ callbackUrl = "/dashboard" }: { callbackUrl?: string 
         >
           {loginPending ? "로그인 중..." : "로그인"}
         </button>
+        {resetEnabled ? (
+          <Link className="mt-3 block text-center text-sm text-ink/55 underline-offset-4 hover:underline" href="/login/reset">
+            비밀번호를 잊으셨나요?
+          </Link>
+        ) : null}
+        {kakaoEnabled ? (
+          <button
+            className="mt-3 w-full rounded-md bg-[#FEE500] px-4 py-3 text-sm font-medium text-black/85"
+            onClick={() => signIn("kakao", { callbackUrl })}
+            type="button"
+          >
+            카카오로 시작하기
+          </button>
+        ) : null}
       </form>
 
       <form

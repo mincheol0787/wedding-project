@@ -220,7 +220,8 @@ export const invitationConfigSchema = z.object({
   interviews: z.array(invitationInterviewSchema).max(INTERVIEW_MAX).default([]),
   timeline: z.array(invitationTimelineSchema).max(TIMELINE_MAX).default([]),
   // 예식장 QR로 하객 사진 받기
-  guestPhotos: z.boolean().default(false)
+  guestPhotos: z.boolean().default(false),
+  rsvpNotify: z.boolean().default(true)
 });
 
 export type InvitationGalleryItem = z.infer<typeof invitationGalleryItemSchema>;
@@ -285,7 +286,8 @@ export function createDefaultInvitationConfig(
     videoUrl: "",
     interviews: [],
     timeline: [],
-    guestPhotos: false
+    guestPhotos: false,
+    rsvpNotify: true
   };
 }
 

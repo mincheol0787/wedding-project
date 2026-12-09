@@ -13,6 +13,9 @@ import { hasProfanity } from "../lib/invitation/profanity";
 import { lockPasswordError, lockToken, lockTokenMatches } from "../lib/invitation/lock";
 import { recentVisits } from "../lib/invitation/visits";
 import { hashPassword, verifyPassword } from "../server/auth/password";
+import { oauthEmail } from "../server/auth/oauth-user";
+import { deliverableEmails } from "../server/mail";
+import { hashResetToken } from "../server/auth/password-reset";
 import { applyShareLink, parseShareLinkOverrides } from "../lib/invitation/share-links";
 import { parseLedgerCsv, planLedgerImport } from "../lib/invitation/ledger-import";
 import { ledgerSummary } from "../lib/invitation/ledger";
@@ -378,4 +381,17 @@ test("guest photo uploads only take small jpegs and stop at the cap", () => {
   assert.ok(guestPhotoError({ type: "image/jpeg", size: GUEST_PHOTO_MAX_BYTES + 1 }, 0));
   assert.ok(guestPhotoError({ type: "image/jpeg", size: 1000 }, GUEST_PHOTO_MAX));
   assert.equal(parseInvitationConfig({}).guestPhotos, false);
+});
+
+test("kakao users without a free email get a private placeholder", () => {
+  const profile = { provider: "kakao", providerAccountId: "123", email: "a@b.com" };
+  assert.equal(oauthEmail(profile, false), "a@b.com");
+  assert.equal(oauthEmail(profile, true), "kakao-123@users.noreply.mcpage.kro.kr");
+  assert.equal(oauthEmail({ provider: "kakao", providerAccountId: "9" }, false), "kakao-9@users.noreply.mcpage.kro.kr");
+});
+
+test("mail skips placeholder addresses and reset tokens are stored hashed", () => {
+  assert.deepEqual(deliverableEmails(["a@b.com", "kakao-1@users.noreply.mcpage.kro.kr", "a@b.com"]), ["a@b.com"]);
+  assert.equal(hashResetToken("abc"), hashResetToken("abc"));
+  assert.notEqual(hashResetToken("abc"), "abc");
 });

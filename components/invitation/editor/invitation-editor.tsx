@@ -1057,6 +1057,11 @@ export function InvitationEditor({
               onChange={(value) => setConfig((current) => ({ ...current, rsvpPopup: value }))}
             />
             <VisibilityToggle
+              checked={config.rsvpNotify}
+              label="새 응답 메일 알림"
+              onChange={(value) => setConfig((current) => ({ ...current, rsvpNotify: value }))}
+            />
+            <VisibilityToggle
               checked={config.guestPhotos}
               label="예식장 QR로 하객 사진 받기"
               onChange={(value) => setConfig((current) => ({ ...current, guestPhotos: value }))}
