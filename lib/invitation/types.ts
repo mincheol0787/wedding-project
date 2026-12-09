@@ -218,7 +218,9 @@ export const invitationConfigSchema = z.object({
   rsvpShuttle: z.boolean().default(false),
   videoUrl: z.string().max(300).default(""),
   interviews: z.array(invitationInterviewSchema).max(INTERVIEW_MAX).default([]),
-  timeline: z.array(invitationTimelineSchema).max(TIMELINE_MAX).default([])
+  timeline: z.array(invitationTimelineSchema).max(TIMELINE_MAX).default([]),
+  // 예식장 QR로 하객 사진 받기
+  guestPhotos: z.boolean().default(false)
 });
 
 export type InvitationGalleryItem = z.infer<typeof invitationGalleryItemSchema>;
@@ -282,7 +284,8 @@ export function createDefaultInvitationConfig(
     rsvpShuttle: false,
     videoUrl: "",
     interviews: [],
-    timeline: []
+    timeline: [],
+    guestPhotos: false
   };
 }
 

@@ -20,6 +20,7 @@ import { guaranteeEstimate, parseGuaranteeSettings, rsvpCounts } from "../lib/in
 import { countdownParts, isAfterWedding } from "../lib/invitation/calendar";
 import { thanksConfig } from "../lib/invitation/thanks";
 import { createInviteToken, safeCallbackUrl } from "../lib/project/invite";
+import { GUEST_PHOTO_MAX, GUEST_PHOTO_MAX_BYTES, guestPhotoError } from "../lib/invitation/guest-photos";
 
 test("gallery accepts a small jpeg and rejects a huge payload", () => {
   assert.equal(assertGallery([{ src: "data:image/jpeg;base64,aaaa" }]).ok, true);
@@ -369,4 +370,12 @@ test("older saved orders get the story sections right after the gallery", () => 
   assert.equal(new Set(order).size, order.length);
   assert.equal(parseInvitationConfig({}).timeline.length, 0);
   assert.equal(invitationConfigSchema.safeParse({ interviews: Array.from({ length: 9 }, (_, i) => ({ id: `${i}`, question: "q", answer: "" })) }).success, false);
+});
+
+test("guest photo uploads only take small jpegs and stop at the cap", () => {
+  assert.equal(guestPhotoError({ type: "image/jpeg", size: 500_000 }, 0), null);
+  assert.ok(guestPhotoError({ type: "image/png", size: 500_000 }, 0));
+  assert.ok(guestPhotoError({ type: "image/jpeg", size: GUEST_PHOTO_MAX_BYTES + 1 }, 0));
+  assert.ok(guestPhotoError({ type: "image/jpeg", size: 1000 }, GUEST_PHOTO_MAX));
+  assert.equal(parseInvitationConfig({}).guestPhotos, false);
 });

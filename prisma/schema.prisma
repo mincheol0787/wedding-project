@@ -342,6 +342,7 @@ model InvitationProject {
   ledgerEntries       GuestLedgerEntry[]
   visits              InvitationVisit[]
   unlockFailures      InvitationUnlockFailure[]
+  guestPhotos         GuestPhoto[]
 
   createdAt           DateTime          @default(now())
   updatedAt           DateTime          @updatedAt
@@ -616,6 +617,21 @@ model InvitationUnlockFailure {
   createdAt           DateTime          @default(now())
 
   invitationProject   InvitationProject @relation(fields: [invitationProjectId], references: [id], onDelete: Cascade)
+
+  @@index([invitationProjectId, createdAt])
+}
+
+// 예식장 QR로 하객이 올린 사진. 신랑·신부만 본다.
+model GuestPhoto {
+  id                  String            @id @default(cuid())
+  invitationProjectId String
+  url                 String            @db.Text
+  guestName           String?
+
+  invitationProject   InvitationProject @relation(fields: [invitationProjectId], references: [id], onDelete: Cascade)
+
+  createdAt           DateTime          @default(now())
+  deletedAt           DateTime?
 
   @@index([invitationProjectId, createdAt])
 }
